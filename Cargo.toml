@@ -1,0 +1,44 @@
+[workspace]
+members = [".", "crates/bedrock-mcp", "crates/bedrock-cloud", "crates/bedrock-setup"]
+default-members = ["."]
+
+# The version of all programs. A release on GitHub has the same number.
+[workspace.package]
+version = "0.1.0"
+license = "MIT"
+
+[package]
+name = "bedrock"
+version.workspace = true
+license.workspace = true
+edition = "2024"
+
+[features]
+default = ["gui"]
+gui = ["dep:iced", "dep:iced_tiny_skia"]
+
+[[bin]]
+name = "bedrock"
+path = "src/main.rs"
+required-features = ["gui"]
+
+[dependencies]
+iced = { version = "0.14.0", optional = true, default-features = false, features = ["tiny-skia", "crisp", "web-colors", "smol", "canvas", "advanced"] }
+# Part of iced; named here to use the picture type of our patched copy.
+iced_tiny_skia = { version = "0.14.1", optional = true, default-features = false }
+pulldown-cmark = "0.13.6"
+notify = "9.0.1"
+walkdir = "3.1.1"
+regex = "1.13.2"
+serde = { version = "1.0.230", features = ["derive"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"
+
+[profile.release]
+lto = "thin"
+strip = true
+
+[patch.crates-io]
+iced_tiny_skia = { path = "vendor/iced_tiny_skia" }
+iced_graphics = { path = "vendor/iced_graphics" }

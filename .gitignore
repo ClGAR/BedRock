@@ -1,0 +1,6 @@
+/target
+.external-skills/
+.bedrock/
+.env
+# The setup file next to the web page, copied there by hand.
+/website/*.exe

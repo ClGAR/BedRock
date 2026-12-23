@@ -1,0 +1,4 @@
+# The programs bring the C library along, so they start on every PC, and take libraries only from
+# the Windows folder, never from a file beside them. RUSTFLAGS replaces this: see build-setup.cmd.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-Ctarget-feature=+crt-static", "-Clink-arg=/DEPENDENTLOADFLAG:0x800"]
