@@ -1,46 +1,71 @@
+<img src="docs/banner.webp" width="100%" alt="BedRock: a block of bedrock standing in the ground">
+
 <div align="center">
-
-<img src="assets/bedrock-icon.png" width="72" alt="">
-
-# BedRock
 
 **The note app for people who are new to AI.**<br>
 Write it down once, and your AI remembers it too.
 
-**[Download for Windows](https://bedrocknotes.pages.dev)**
+### [Download for Windows](https://bedrocknotes.pages.dev)
 
 7 MB · free · no account · 100% Rust
 
 </div>
 
-![BedRock's home page: 645 made-up notes drawn as a brain of small blocks, with skills, new notes and a calendar of the year](docs/home.webp)
+<a href="docs/home.webp"><img src="docs/cover.webp" width="100%" alt="BedRock's home page: 645 made-up notes drawn as a brain of small blocks. Click to see it whole."></a>
 
-## Why BedRock
+<img src="docs/ground-1.webp" width="100%" alt="">
 
-AI tools forget you after every chat. BedRock gives them a memory: your own notes.
+<img align="left" width="56%" src="docs/note.webp" alt="A note with tasks and a tip">
 
-- **Easy to start.** Pick a folder and press Start. No plugins to find, no settings to learn first.
-- **Your AI is built in.** Press **Connect** next to Claude Code, Codex or Antigravity. No keys, no config files.
-- **You stay in charge.** Hide folders from the AI, make it read-only, and undo what it changed.
-- **Your notes stay yours.** They are plain Markdown files in a folder on your PC. Any editor can open them.
-- **Small and fast.** The app is written 100% in Rust. There is no web browser hidden inside.
+### Write it down
 
-## See it
+Type `/` for lists, tables and pictures.
 
-<table>
-<tr>
-<td width="50%" valign="top"><img src="docs/note.webp" alt="A note with tasks and a tip"><br><b>Write.</b> Type <code>/</code> for lists, tables and pictures.</td>
-<td width="50%" valign="top"><img src="docs/board.webp" alt="A board with the columns To do, Doing and Done"><br><b>Plan.</b> Any note with tasks can be a board.</td>
-</tr>
-<tr>
-<td width="50%" valign="top"><img src="docs/skills.webp" alt="The Skills Hub with goals such as Design a website or an app"><br><b>Teach your AI.</b> Pick a goal and get the skills for it.</td>
-<td width="50%" valign="top"><img src="docs/connect.webp" alt="The page Connect your AI with a Connect button for each tool"><br><b>Connect it.</b> One button for each AI tool.</td>
-</tr>
-</table>
+Your notes are plain Markdown files in a folder on your PC. Any editor can open them.
+
+<br clear="all"><br>
+
+<img src="docs/ground-2.webp" width="100%" alt="">
+
+<img align="right" width="56%" src="docs/connect.webp" alt="The page Connect your AI with a Connect button for each tool">
+
+### Connect your AI
+
+Press **Connect** next to Claude Code, Codex or Antigravity. No keys, no config files.
+
+You stay in charge: hide folders, make it read-only, and undo what it changed.
+
+<br clear="all"><br>
+
+<img src="docs/ground-3.webp" width="100%" alt="">
+
+<img align="left" width="56%" src="docs/skills.webp" alt="The Skills Hub with goals such as Design a website or an app">
+
+### Teach your AI
+
+Pick a goal and get the skills for it: a website, an Excel table, a game.
+
+There are 3,219 to choose from.
+
+<br clear="all"><br>
+
+<img src="docs/ground-4.webp" width="100%" alt="">
+
+<img align="right" width="56%" src="docs/board.webp" alt="A board with the columns To do, Doing and Done">
+
+### Plan it
+
+Any note with tasks can be a board.
+
+Give a task a priority, and move it along when it is done.
+
+<br clear="all"><br>
+
+<img src="docs/ground-5.webp" width="100%" alt="">
 
 ## Coming from Obsidian?
 
-Open the same folder in BedRock. Your notes, links and tags work, and nothing is converted.
+Open the same folder in BedRock. Your notes, links and tags work, and nothing is converted. BedRock is written 100% in Rust, with no web browser hidden inside, so it stays small and fast.
 
 | | BedRock | Obsidian |
 |---|---|---|
