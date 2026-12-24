@@ -72,6 +72,10 @@ impl Slot {
         self.wanted = wanted;
     }
 
+    pub fn is_loading(&self) -> bool {
+        self.loading.is_some()
+    }
+
     /// Takes over a finished picture. Returns the reason if loading failed.
     pub fn poll(&mut self) -> Option<String> {
         let result = self.loading.as_ref()?.try_recv().ok()?;

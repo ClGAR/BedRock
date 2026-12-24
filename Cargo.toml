@@ -1,10 +1,10 @@
 [workspace]
-members = [".", "crates/bedrock-mcp", "crates/bedrock-cloud", "crates/bedrock-setup"]
+members = [".", "crates/bedrock-light", "crates/bedrock-mcp", "crates/bedrock-cloud", "crates/bedrock-setup"]
 default-members = ["."]
 
 # The version of all programs. A release on GitHub has the same number.
 [workspace.package]
-version = "0.1.0"
+version = "0.1.1"
 license = "MIT"
 
 [package]
@@ -15,7 +15,7 @@ edition = "2024"
 
 [features]
 default = ["gui"]
-gui = ["dep:iced", "dep:iced_tiny_skia"]
+gui = ["dep:iced", "dep:iced_tiny_skia", "dep:bedrock-light"]
 
 [[bin]]
 name = "bedrock"
@@ -26,6 +26,7 @@ required-features = ["gui"]
 iced = { version = "0.14.0", optional = true, default-features = false, features = ["tiny-skia", "crisp", "web-colors", "smol", "canvas", "advanced"] }
 # Part of iced; named here to use the picture type of our patched copy.
 iced_tiny_skia = { version = "0.14.1", optional = true, default-features = false }
+bedrock-light = { path = "crates/bedrock-light", optional = true }
 pulldown-cmark = "0.13.6"
 notify = "9.0.1"
 walkdir = "3.1.1"
@@ -39,6 +40,68 @@ tempfile = "3.27.0"
 lto = "fat"
 codegen-units = 1
 strip = true
+opt-level = "s"
+
+# Built for speed: drawing, text shapes, searching in text, encryption. The rest is built to be small.
+[profile.release.package.bedrock-light]
+opt-level = 3
+
+[profile.release.package.tiny-skia]
+opt-level = 3
+
+[profile.release.package.tiny-skia-path]
+opt-level = 3
+
+[profile.release.package.softbuffer]
+opt-level = 3
+
+[profile.release.package.swash]
+opt-level = 3
+
+[profile.release.package."skrifa@0.50.0"]
+opt-level = 3
+
+[profile.release.package."read-fonts@0.47.0"]
+opt-level = 3
+
+[profile.release.package."font-types@0.12.7"]
+opt-level = 3
+
+[profile.release.package.zeno]
+opt-level = 3
+
+[profile.release.package.iced_tiny_skia]
+opt-level = 3
+
+[profile.release.package.iced_graphics]
+opt-level = 3
+
+[profile.release.package.cosmic-text]
+opt-level = 3
+
+[profile.release.package.memchr]
+opt-level = 3
+
+[profile.release.package.hashbrown]
+opt-level = 3
+
+[profile.release.package.rustc-hash]
+opt-level = 3
+
+[profile.release.package.aes]
+opt-level = 3
+
+[profile.release.package.aes-gcm]
+opt-level = 3
+
+[profile.release.package.argon2]
+opt-level = 3
+
+[profile.release.package.blake2]
+opt-level = 3
+
+[profile.release.package.sha2]
+opt-level = 3
 
 [patch.crates-io]
 iced_tiny_skia = { path = "vendor/iced_tiny_skia" }

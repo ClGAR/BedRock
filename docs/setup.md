@@ -1,6 +1,6 @@
 # Set up BedRock
 
-Download `BedRock-Setup.exe` (9 MB) from https://bedrocknotes.pages.dev. It installs for one Windows user into `%LOCALAPPDATA%\Programs\BedRock`, adds the icons, and updates an older version. Remove it in Windows Settings → Apps; notes and settings stay. The file is not signed, so Windows may show "Windows protected your PC".
+Download `BedRock-Setup.exe` (7 MB) from https://bedrocknotes.pages.dev. It installs for one Windows user into `%LOCALAPPDATA%\Programs\BedRock`, adds the icons, and updates an older version. Remove it in Windows Settings → Apps; notes and settings stay. The file is not signed, so Windows may show "Windows protected your PC".
 
 A new user sees the welcome page first: notes folder, theme and Start. `Ctrl+K` → "Show Welcome Page" shows it again.
 The BedRock icon opens Home: quick actions, recent notes, bookmarks and activity.

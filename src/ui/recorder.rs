@@ -33,6 +33,13 @@ pub struct Recorder {
     playing: Option<String>,
 }
 
+impl Recorder {
+    /// Whether something is recorded or played now.
+    pub fn is_running(&self) -> bool {
+        self.since.is_some() || self.playing.is_some()
+    }
+}
+
 /// Runs a command of the Windows sound system and returns its answer.
 fn command(line: &str) -> Result<String, String> {
     platform::sound_command(line)

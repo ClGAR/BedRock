@@ -103,7 +103,7 @@ pub struct Extra {
     pub cover: Slot,
     /// Note, `cover` value and size the cover was last looked up for.
     cover_key: Option<(PathBuf, String, u32)>,
-    picking: Option<(PictureUse, Receiver<Option<PathBuf>>)>,
+    pub(super) picking: Option<(PictureUse, Receiver<Option<PathBuf>>)>,
     pub accent_typed: String,
     pub recording: Option<hotkeys::Action>,
     /// Message shown at the top of the settings page.

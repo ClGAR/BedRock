@@ -2,7 +2,7 @@
 
 A note app for Windows that anyone can use. Write it down once, and your AI remembers it too.
 
-**[Download for Windows](https://bedrocknotes.pages.dev)** · 9 MB · free · no account
+**[Download for Windows](https://bedrocknotes.pages.dev)** · 7 MB · free · no account
 
 ![BedRock's home page: 70 example notes drawn as a brain of small blocks](docs/home.webp)
 

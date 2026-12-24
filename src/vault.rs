@@ -3,8 +3,8 @@
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::SystemTime;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 
 use notify::event::{ModifyKind, RenameMode};
@@ -371,11 +371,20 @@ fn emit_event(tx: &Sender<VaultEvent>, event: Event) {
     }
 }
 
+/// Set when a file of the watched vault changed.
+static HAS_NEWS: AtomicBool = AtomicBool::new(false);
+
+/// Whether files changed since the last question.
+pub fn take_news() -> bool {
+    HAS_NEWS.swap(false, Ordering::Acquire)
+}
+
 pub fn watch_vault(root: &Path) -> notify::Result<(RecommendedWatcher, Receiver<VaultEvent>)> {
     let (tx, rx) = mpsc::channel();
     let mut watcher = notify::recommended_watcher(move |res: notify::Result<Event>| {
         if let Ok(event) = res {
             emit_event(&tx, event);
+            HAS_NEWS.store(true, Ordering::Release);
         }
     })?;
     watcher.watch(root, RecursiveMode::Recursive)?;

@@ -57,6 +57,11 @@ fn letter_box() -> Option<PathBuf> {
     Some(PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("BedRock").join("open-link.txt"))
 }
 
+/// Whether another start of BedRock left a link.
+pub fn has_link() -> bool {
+    letter_box().is_some_and(|file| file.exists())
+}
+
 /// Gives a link to a BedRock that is open already. False if there is none.
 pub fn hand_over(start: &Start) -> bool {
     let (Some(link), Some(file)) = (&start.link, letter_box()) else {

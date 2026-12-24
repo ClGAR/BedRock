@@ -3,9 +3,6 @@
 //! The scene only moves while someone can enjoy it. It slows to a stop under the pointer so
 //! stars can be read and clicked, and pauses when the window is not in use.
 
-mod black_hole;
-mod light;
-
 use std::cell::RefCell;
 use std::f32::consts::{PI, TAU};
 use std::path::Path;
@@ -22,10 +19,10 @@ use iced::{
 };
 use iced_tiny_skia::Picture;
 
-use self::black_hole::{BlackHole, Heat};
-pub use self::light::NoteShape;
-pub(super) use self::light::clouds;
-use self::light::{Ball, Bead, Globe, HAZE_SCALE, Haze, Rgb, Scene, Star, Sun, hash};
+use bedrock_light::black_hole::{self, BlackHole, Heat};
+pub use bedrock_light::light::NoteShape;
+pub(super) use bedrock_light::light::clouds;
+use bedrock_light::light::{Ball, Bead, Globe, HAZE_SCALE, Haze, Rgb, Scene, Star, Sun, fade_edges, hash};
 use super::graph_styles::{ARM_WINDING, GraphStyle, brain_spot, noise};
 use super::graph_view::{GraphLayout, LabelAreas, truncate_label};
 use super::{Message, theme};
@@ -723,8 +720,8 @@ impl Space {
         self.before.copy_from_slice(&self.screen);
         let mut pixels = self.scene.render();
         match look.place {
-            Place::Home => fade_edges(&mut pixels, width, back, 34.0 * ps),
-            Place::Example => fade_edges(&mut pixels, width, back, 60.0 * ps),
+            Place::Home => fade_edges(&mut pixels, width, self.scene.background, 34.0 * ps),
+            Place::Example => fade_edges(&mut pixels, width, self.scene.background, 60.0 * ps),
         }
         self.picture = Some(Picture::new(width as u32, height as u32, pixels));
         self.needs_frame = false;
@@ -1377,34 +1374,6 @@ pub struct SpaceView<'a> {
     pub is_on_scrolled_page: bool,
 }
 
-/// Lets a picture end in the color of the page instead of at an edge.
-fn fade_edges(pixels: &mut [u32], width: usize, page: Color, reach: f32) {
-    let height = pixels.len() / width.max(1);
-    let page = [page.b, page.g, page.r, 1.0].map(|part| part * 255.0);
-    // Most of the edge is empty space, which has this color already.
-    let empty = u32::from_le_bytes(page.map(|part| (part + 0.5) as u8));
-    let near = |at: usize, size: usize| (at.min(size - 1 - at) as f32 / reach).min(1.0);
-    for (y, line) in pixels.chunks_exact_mut(width.max(1)).enumerate() {
-        let down = near(y, height);
-        // Only the sides, where the line itself is not near an edge.
-        let side = if down < 1.0 { width } else { (reach.ceil() as usize + 1).min(width) };
-        let (left, rest) = line.split_at_mut(side);
-        let start = side + rest.len().saturating_sub(side);
-        let right = rest.iter_mut().skip(start - side).enumerate().map(|(i, pixel)| (start + i, pixel));
-        for (x, pixel) in left.iter_mut().enumerate().chain(right) {
-            if *pixel == empty {
-                continue;
-            }
-            let part = down * near(x, width);
-            if part < 1.0 {
-                let part = part * part * (3.0 - 2.0 * part);
-                let old = pixel.to_le_bytes();
-                *pixel = u32::from_le_bytes(std::array::from_fn(|i| (page[i] + (f32::from(old[i]) - page[i]) * part + 0.5) as u8));
-            }
-        }
-    }
-}
-
 impl<'a> From<SpaceView<'a>> for Element<'a, Message> {
     fn from(view: SpaceView<'a>) -> Self {
         Element::new(view)
@@ -1515,7 +1484,9 @@ impl SpaceView<'_> {
                 let near = 1.0 / (1.0 - depth * perspective(space.style)).max(0.2);
                 let radius = radius * space.scale(&space.camera) * near;
                 let text = format!("{} · {}", truncate_label(&group.label, 24), group.count);
-                let color = mix(p.text_quiet, p.text_primary, clearness(depth).min(1.0));
+                // In steps: drawn letters are kept for each color, so a new color every frame is slow.
+                let clear = (clearness(depth).min(1.0) * 12.0).round() / 12.0;
+                let color = mix(p.text_quiet, p.text_primary, clear);
                 add(text, at[0], at[1] - radius - 19.0 * ps, 12.0, color);
             }
         } else if !is_small {

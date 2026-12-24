@@ -45,6 +45,7 @@ pub mod split;
 pub mod viewer;
 pub mod previews;
 pub mod quick;
+mod quiet;
 pub mod preview;
 pub mod settings;
 mod organizer;
@@ -3871,7 +3872,7 @@ pub fn subscription(app: &App) -> Subscription<Message> {
     } else {
         iced::event::listen_with(handle_event)
     };
-    let tick = iced::time::every(Duration::from_millis(500)).map(|_| Message::PollWatcher);
+    let tick = iced::time::every(Duration::from_millis(500)).filter_map(|_| quiet::look());
     let close = iced::window::close_requests().map(Message::WindowCloseRequested);
     Subscription::batch([tick, keys, close])
 }
@@ -4173,7 +4174,8 @@ fn shown_place(app: &App) -> (ViewMode, Option<PathBuf>, usize, bool, SidebarTab
 
 pub fn update(app: &mut App, message: Message) -> Task<Message> {
     let opened = app.extra.opened;
-    let before = (app.settings_open && !matches!(message, Message::PollWatcher)).then(|| shown_place(app));
+    let is_look = matches!(message, Message::PollWatcher);
+    let before = (app.settings_open && !is_look).then(|| shown_place(app));
     let mut task = handle_message(app, message);
     // The bars beside the settings stay usable: going somewhere leaves the settings.
     if let Some(before) = before
@@ -4197,6 +4199,7 @@ pub fn update(app: &mut App, message: Message) -> Task<Message> {
     refresh_tree(app);
     extras::refresh_look(app);
     brain::follow(app);
+    quiet::after(app, is_look);
     let shown = Task::batch([home::refresh(app), categories::refresh(app), skills_hub::follow_settings(app), connect::follow(app)]);
     Task::batch([task, finder::refresh(app), shown])
 }
