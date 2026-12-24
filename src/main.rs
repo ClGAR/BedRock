@@ -1,6 +1,6 @@
 #![cfg_attr(all(target_os = "windows", not(debug_assertions), not(test)), windows_subsystem = "windows")]
 
-use bedrock::{perf, ui};
+use bedrock::{crash, perf, ui};
 
 const BEDROCK_ICON_RGBA: &[u8] = include_bytes!("../assets/bedrock-32.rgba");
 
@@ -14,6 +14,7 @@ fn view(app: &ui::App) -> iced::Element<'_, ui::Message> {
 }
 
 fn main() -> iced::Result {
+    crash::watch("bedrock");
     if ui::launch::set_up() {
         return Ok(());
     }

@@ -705,7 +705,7 @@ pub fn pick_picture() -> Option<PathBuf> {
 
 /// Asks for a folder. Blocks until the dialog closes, so call it on its own thread.
 #[cfg(windows)]
-pub fn pick_folder() -> Option<PathBuf> {
+pub fn pick_folder(title: &str) -> Option<PathBuf> {
     use std::ffi::{OsString, c_void};
     use std::os::windows::ffi::OsStringExt;
     use std::ptr::{null, null_mut};
@@ -724,7 +724,7 @@ pub fn pick_folder() -> Option<PathBuf> {
     const REAL_FOLDERS_NEW_DIALOG: u32 = 0x0001 | 0x0040;
     const APARTMENT_THREADED: u32 = 2;
 
-    let title: Vec<u16> = "Choose the folder for your notes\0".encode_utf16().collect();
+    let title: Vec<u16> = title.encode_utf16().chain([0]).collect();
     let mut name = [0_u16; 260];
     let mut path = [0_u16; 260];
     let mut request = BrowseInfo {
@@ -762,7 +762,7 @@ pub fn pick_folder() -> Option<PathBuf> {
 }
 
 #[cfg(not(windows))]
-pub fn pick_folder() -> Option<PathBuf> {
+pub fn pick_folder(_title: &str) -> Option<PathBuf> {
     None
 }
 
@@ -903,6 +903,36 @@ fn known_folder(number: i32) -> Option<PathBuf> {
 #[cfg(not(windows))]
 pub fn documents() -> Option<PathBuf> {
     std::env::var_os("HOME").map(|home| PathBuf::from(home).join("Documents"))
+}
+
+/// Lets the window be moved or resized again after a press that moved nothing.
+///
+/// `winit` remembers that a move runs until Windows says that it is over. Windows never says so
+/// after a quick click, as no move began, and `winit` then ignores every move that follows.
+pub fn end_old_drag(id: iced::window::Id) -> iced::Task<super::Message> {
+    iced::window::run(id, |window| {
+        #[cfg(windows)]
+        tell_move_is_over(window);
+        #[cfg(not(windows))]
+        let _ = window;
+    })
+    .discard()
+}
+
+#[cfg(windows)]
+fn tell_move_is_over(window: &dyn iced::window::Window) {
+    use iced::window::raw_window_handle::RawWindowHandle;
+    use std::ffi::c_void;
+    const MOVE_IS_OVER: u32 = 0x0232;
+    let Ok(handle) = window.window_handle() else { return };
+    let RawWindowHandle::Win32(handle) = handle.as_raw() else { return };
+    // SAFETY: the documented signature; the handle belongs to the open window that is lent here.
+    unsafe {
+        let send = sys::function::<unsafe extern "system" fn(*mut c_void, u32, usize, isize) -> isize>("user32.dll", "SendMessageW");
+        if let Ok(send) = send {
+            send(handle.hwnd.get() as *mut c_void, MOVE_IS_OVER, 0, 0);
+        }
+    }
 }
 
 /// Whether the user lets Windows show animations (Settings, Accessibility, Visual effects).

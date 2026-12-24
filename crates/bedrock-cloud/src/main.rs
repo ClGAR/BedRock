@@ -317,6 +317,7 @@ fn run(args: &Args) -> Result<()> {
 }
 
 fn main() -> ExitCode {
+    bedrock::crash::watch("bedrock-cloud");
     match run(&Args::read(std::env::args().skip(1))) {
         Ok(()) => ExitCode::SUCCESS,
         Err(problem) => {

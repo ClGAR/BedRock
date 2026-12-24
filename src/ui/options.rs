@@ -43,6 +43,10 @@ pub struct Options {
     pub stacked_tabs: bool,
     /// Asks now and then whether there is a newer BedRock.
     pub check_updates: bool,
+    /// Copies the notes once a day.
+    pub auto_backup: bool,
+    /// Where the automatic backups go, `None` for the folder of the app on this computer.
+    pub backup_folder: Option<PathBuf>,
 }
 
 /// An on/off setting of [`Options`].
@@ -63,9 +67,10 @@ pub enum Flag {
     VimKeys,
     StackedTabs,
     CheckUpdates,
+    AutoBackup,
 }
 
-const FLAGS: [(Flag, &str); 15] = [
+const FLAGS: [(Flag, &str); 16] = [
     (Flag::GraphFolderColors, "graph_folder_colors"),
     (Flag::StatusBar, "show_status_bar"),
     (Flag::LineNumbers, "line_numbers"),
@@ -81,6 +86,7 @@ const FLAGS: [(Flag, &str); 15] = [
     (Flag::VimKeys, "vim_keys"),
     (Flag::StackedTabs, "stacked_tabs"),
     (Flag::CheckUpdates, "check_updates"),
+    (Flag::AutoBackup, "auto_backup"),
 ];
 
 impl Default for Options {
@@ -110,6 +116,8 @@ impl Default for Options {
             vim_keys: false,
             stacked_tabs: false,
             check_updates: true,
+            auto_backup: true,
+            backup_folder: None,
         }
     }
 }
@@ -146,6 +154,7 @@ impl Options {
             Flag::VimKeys => &mut self.vim_keys,
             Flag::StackedTabs => &mut self.stacked_tabs,
             Flag::CheckUpdates => &mut self.check_updates,
+            Flag::AutoBackup => &mut self.auto_backup,
         }
     }
 
@@ -158,6 +167,7 @@ impl Options {
             "note_shape" => self.note_shape = NoteShape::from_id(value),
             "home_graph" => self.graph_style = GraphStyle::from_id(value),
             "background" => self.background = (!value.is_empty()).then(|| PathBuf::from(value)),
+            "backup_folder" => self.backup_folder = (!value.is_empty()).then(|| PathBuf::from(value)),
             "last_note" => self.last_note = (!value.is_empty()).then(|| PathBuf::from(value)),
             "background_dim" => {
                 if let Some(dim) = value.parse().ok().filter(|d| *d <= MAX_BACKGROUND_DIM) {
@@ -183,7 +193,7 @@ impl Options {
             path.as_deref().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default()
         };
         let mut out = format!(
-            "accent={}\nnote_font={}\nhome_graph={}\ngraph_motion={}\nnote_shape={}\nbackground={}\nbackground_dim={}\nzoom={}\nlast_note={}\n",
+            "accent={}\nnote_font={}\nhome_graph={}\ngraph_motion={}\nnote_shape={}\nbackground={}\nbackground_dim={}\nzoom={}\nlast_note={}\nbackup_folder={}\n",
             self.accent.map(to_hex).unwrap_or_default(),
             self.note_font,
             self.graph_style.id(),
@@ -193,6 +203,7 @@ impl Options {
             self.background_dim,
             self.zoom,
             path(&self.last_note),
+            path(&self.backup_folder),
         );
         let mut copy = self.clone();
         for (flag, name) in FLAGS {

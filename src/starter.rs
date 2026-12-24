@@ -28,7 +28,7 @@ A place for your notes that you and your AI can both read. All notes are plain f
 - **Planning**: what comes next
 - **Decisions**: what you chose, and why. See [[Example decision]]
 - **Knowledge**: things worth keeping. Start with [[About me]]
-- **skills**: instructions your AI follows for special jobs. Settings → Skills Hub has many
+- **skills**: instructions your AI follows for special jobs. The Skills Hub, the cube on the left, has many
 - **daily**: one note for each day
 
 You do not have to sort anything. A note in the wrong place is still found.
@@ -110,7 +110,7 @@ fn welcome(folders: &[(String, String)]) -> String {
         return WELCOME.to_string();
     };
     let list: String = folders.iter().map(|(folder, words)| format!("- **{folder}**: {words}\n")).collect();
-    let rest = "- **Knowledge**: start with [[About me]]\n- **skills**: instructions your AI follows for special jobs. Settings → Skills Hub has many\n- **daily**: one note for each day\n";
+    let rest = "- **Knowledge**: start with [[About me]]\n- **skills**: instructions your AI follows for special jobs. The Skills Hub, the cube on the left, has many\n- **daily**: one note for each day\n";
     format!("{}{list}{rest}{}", &WELCOME[..from + start.len()], &WELCOME[to..])
 }
 

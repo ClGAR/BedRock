@@ -568,7 +568,7 @@ pub fn update(app: &mut App, event: Event) -> Task<Message> {
         Event::PickPlace => {
             let (send, chosen) = oneshot::channel();
             // The dialog blocks, so it gets its own thread.
-            let _ = std::thread::Builder::new().spawn(move || send.send(super::platform::pick_folder()));
+            let _ = std::thread::Builder::new().spawn(move || send.send(super::platform::pick_folder("Choose the folder for your notes")));
             return Task::perform(chosen, |folder| Message::Cloud(Event::PickedPlace(folder.ok().flatten())));
         }
         Event::PickedPlace(None) => {}

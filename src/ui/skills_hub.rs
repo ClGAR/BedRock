@@ -9,10 +9,10 @@ use iced::{Alignment, Color, Element, Font, Length, Task};
 
 use super::data::Value;
 use super::motion;
-use super::settings::{self, SettingsTab};
+use super::settings;
 use super::skill_goals::{GOALS, Pick};
 use super::theme::{self, PaletteTokens};
-use super::{App, Message, cloud, menu_divider, platform};
+use super::{App, Message, ViewMode, cloud, menu_divider, platform};
 use crate::skills::CATEGORIES;
 use crate::{guides, suggest};
 
@@ -588,8 +588,8 @@ fn search_id() -> iced::widget::Id {
 }
 
 /// Loads the lists when the page is shown, and drops them when it is left.
-pub fn follow_settings(app: &mut App) -> Task<Message> {
-    let is_shown = app.settings_open && app.settings_tab == SettingsTab::Skills;
+pub fn follow(app: &mut App) -> Task<Message> {
+    let is_shown = app.mode == ViewMode::Skills;
     if !is_shown {
         app.extra.skills = None;
     } else if app.extra.skills.is_none() {
@@ -600,11 +600,27 @@ pub fn follow_settings(app: &mut App) -> Task<Message> {
     Task::none()
 }
 
+/// Shows the page, at one of the goals or where it starts.
+pub fn open(app: &mut App, goal: Option<usize>) -> Task<Message> {
+    if app.mode != ViewMode::Skills {
+        super::leave_note(app);
+        app.mode = ViewMode::Skills;
+        app.last_content_mode = ViewMode::Skills;
+    }
+    app.settings_open = false;
+    app.settings_query.clear();
+    let shown = follow(app);
+    let place = goal.map_or(Place::Goals, Place::Goal);
+    shown.chain(update(app, Event::Go(place)))
+}
+
 /// Room beside the menus.
 fn page_width(app: &App, hub: &Hub) -> f32 {
     let ribbon = if app.ribbon_hidden { 0.0 } else { super::RIBBON_WIDTH + 1.0 };
     let rail = if hub.has_rail() { RAIL_WIDTH } else { 0.0 };
-    app.window_size.width - ribbon - settings::NAV_WIDTH - rail
+    let left = if app.sidebar_open { app.left_sidebar_width } else { 0.0 };
+    let right = if app.inspector_open { app.right_sidebar_width } else { 0.0 };
+    app.window_size.width - ribbon - left - right - rail
 }
 
 /// There is room for the text of a skill beside the list.
@@ -1309,20 +1325,20 @@ fn view_bar<'a>(hub: &'a Hub, downloads: Option<&Downloads>, p: PaletteTokens) -
     Some(column![menu_divider(), bar].into())
 }
 
-pub fn view<'a>(app: &'a App, p: PaletteTokens) -> Option<Element<'a, Message>> {
-    let hub = app.extra.skills.as_deref()?;
+pub fn view<'a>(app: &'a App, p: PaletteTokens) -> Element<'a, Message> {
+    let Some(hub) = app.extra.skills.as_deref() else {
+        return Space::new().into();
+    };
     let downloads = app.extra.downloads.as_ref().filter(|downloads| downloads.root == app.vault_root);
     let is_idle = hub.jobs == 0;
-    let tab = SettingsTab::Skills;
     let header = row![
-        container(settings::page_header(tab.label(), "Skills teach AI tools how to do a job.", p)).width(Length::Fill),
+        container(settings::page_header("Skills Hub", "Skills teach AI tools how to do a job.", p)).width(Length::Fill),
         action("Refresh list", Some(Event::Refresh).filter(|_| is_idle)),
         card_action("Add from GitHub", Some(Event::ToggleAdd)),
     ]
     .spacing(6)
     .align_y(Alignment::Center);
-    // Room for the button that closes the settings.
-    let header = container(header).padding(iced::Padding::from([18, 20]).right(58)).width(Length::Fill);
+    let header = container(header).padding([18, 20]).width(Length::Fill);
 
     let mut top = column![].spacing(8);
     if let Some(address) = &hub.address {
@@ -1418,7 +1434,8 @@ pub fn view<'a>(app: &'a App, p: PaletteTokens) -> Option<Element<'a, Message>> 
     };
     let top = container(top).padding(iced::Padding::from([10, 16]).bottom(8.0));
     let line = (!hub.is_home()).then(menu_divider);
-    Some(column![header, menu_divider(), top].push(line).push(body).push(view_bar(hub, downloads, p)).into())
+    let page = column![header, menu_divider(), top].push(line).push(body).push(view_bar(hub, downloads, p));
+    container(page).width(Length::Fill).height(Length::Fill).style(theme::canvas_container).into()
 }
 
 #[cfg(test)]
@@ -1432,13 +1449,12 @@ mod tests {
 
     fn say(app: &mut App, line: &str) {
         let _ = listen(app, &parse_json(line).expect("json"));
-        assert!(view(app, theme::current()).is_some());
+        let _ = view(app, theme::current());
     }
 
     fn open() -> App {
         let mut app = test_app("# A\n");
-        assert!(view(&app, theme::current()).is_none());
-        let _ = send_to(&mut app, Message::OpenSettingsAt(SettingsTab::Skills));
+        let _ = send_to(&mut app, Message::OpenSkills(None));
         app.window_size.width = 900.0;
         say(&mut app, CATALOG);
         for _ in 0..2 {
@@ -1466,7 +1482,7 @@ mod tests {
         assert!(names(&app).is_empty() && hub(&app).is_home(), "goals first");
         let mut after = |event| {
             let _ = send_to(&mut app, send(event));
-            assert!(view(&app, theme::current()).is_some());
+            let _ = view(&app, theme::current());
             names(&app).join(" ")
         };
         assert_eq!(after(Event::Search("react".into())), "react tidy", "names first, and everything is searched");
@@ -1477,20 +1493,20 @@ mod tests {
         assert_eq!(after(Event::Tools(Some(0))), "tidy mine");
         assert_eq!(after(Event::Go(Place::Category(1))), "");
         assert_eq!(after(Event::Go(Place::Source(1))), "mine");
-        let _ = send_to(&mut app, Message::SetSettingsTab(SettingsTab::Editor));
+        let _ = send_to(&mut app, Message::GoHome);
         assert!(app.extra.skills.is_none(), "nothing is kept");
-        let _ = send_to(&mut app, Message::SetSettingsTab(SettingsTab::Skills));
-        let _ = send_to(&mut app, Message::ToggleSettings);
-        assert!(app.extra.skills.is_none(), "nothing is kept");
-        let _ = send_to(&mut app, Message::ToggleSettings);
-        assert!(app.extra.skills.is_some(), "settings open on the same page");
+        app.settings_open = true;
+        let _ = send_to(&mut app, Message::OpenSkills(Some(2)));
+        assert!(!app.settings_open && hub(&app).place == Place::Goal(2), "a goal opens straight away");
+        let _ = send_to(&mut app, Message::OpenSkills(None));
+        assert!(hub(&app).is_home());
     }
 
     #[test]
     fn skills_that_fit_to_the_notes_are_suggested() {
         let mut app = test_app("");
         app.notes = vec![app.vault_root.join("React components.md")];
-        let _ = send_to(&mut app, Message::OpenSettingsAt(SettingsTab::Skills));
+        let _ = send_to(&mut app, Message::OpenSkills(None));
         say(&mut app, CATALOG);
         let _ = send_to(&mut app, send(Event::Go(Place::Suggested)));
         assert_eq!(names(&app), ["react", "tidy"]);
@@ -1500,7 +1516,7 @@ mod tests {
         let _ = send_to(&mut app, send(Event::Tools(None)));
         let _ = send_to(&mut app, send(Event::Search("own".into())));
         assert_eq!(names(&app), ["mine"], "a search looks everywhere");
-        assert!(view(&app, theme::current()).is_some());
+        let _ = view(&app, theme::current());
     }
 
     #[test]
@@ -1529,20 +1545,20 @@ mod tests {
         let _ = commands(&mut app);
         let _ = send_to(&mut app, send(Event::Get("a/b/skills/tidy".into())));
         assert!(commands(&mut app)[0].starts_with("skills install-many --vault"));
-        assert!(app.extra.cloud.started.is_empty() && view(&app, theme::current()).is_some());
+        assert!(app.extra.cloud.started.is_empty());
+        let _ = view(&app, theme::current());
         let told = |app: &mut App, line: &str| listen_downloads(app, &parse_json(line).expect("json"));
         told(&mut app, r#"{"event":"skill-refused","id":"a/b/skills/tidy","is_unsafe":true,"text":"x"}"#);
         let _ = download_more(&mut app);
         assert!(hub(&app).problem.as_deref().is_some_and(|problem| problem.contains("safety check")));
-        assert!(view(&app, theme::current()).is_some());
+        let _ = view(&app, theme::current());
 
         let _ = send_to(&mut app, send(Event::Go(Place::All)));
         let _ = send_to(&mut app, send(Event::AskAll(None)));
         assert!(commands(&mut app).is_empty(), "asks first");
         let _ = send_to(&mut app, send(Event::GetAll(None)));
         assert_eq!(app.extra.downloads.as_ref().expect("downloads").running.len(), 3);
-        app.settings_open = false;
-        let _ = send_to(&mut app, Message::Noop);
+        let _ = send_to(&mut app, Message::GoHome);
         assert!(app.extra.skills.is_none());
         told(&mut app, r#"{"event":"skill-got","id":"me/x"}"#);
         told(&mut app, r#"{"event":"error","text":"No internet"}"#);
@@ -1556,7 +1572,7 @@ mod tests {
         say(&mut app, r#"{"event":"skills-installed","skills":[{"name":"tidy","path":"skills/x/tidy"}]}"#);
         let _ = send_to(&mut app, send(Event::Go(Place::Installed)));
         let _ = send_to(&mut app, send(Event::ChooseTarget("skills/x/tidy".into())));
-        assert!(view(&app, theme::current()).is_some());
+        let _ = view(&app, theme::current());
         let _ = send_to(&mut app, send(Event::LookExport("skills/x/tidy".into(), "claude")));
         assert!(commands(&mut app)[0].contains("--target claude --look"));
         say(&mut app, r#"{"event":"skill-export","skill":"skills/x/tidy","name":"tidy","target":"claude","folder":"C:/u/.claude/skills/tidy","exists":false,"is_same":false,"is_done":false}"#);
@@ -1580,7 +1596,8 @@ mod tests {
         let _ = send_to(&mut app, send(Event::Add));
         assert_eq!(commands(&mut app), ["skills catalog --add a/new"]);
         failed(&mut app, "missing");
-        assert!(view(&app, theme::current()).is_some() && hub(&app).jobs == 0);
+        assert!(hub(&app).jobs == 0);
+        let _ = view(&app, theme::current());
     }
 
     const GOAL: &str = r#"{"event":"skills-catalog","sources":[{"repo":"anthropics/skills","title":"Anthropic","license":"MIT","is_own":false}],
@@ -1598,7 +1615,7 @@ mod tests {
         let _ = send_to(&mut app, send(Event::Go(Place::Goal(1))));
         assert_eq!(names(&app), ["docx", "pdf"], "in the order of the goal");
         assert_eq!(commands(&mut app), ["skills inspect anthropics/skills/skills/docx"], "the first one is shown");
-        assert!(view(&app, theme::current()).is_some());
+        let _ = view(&app, theme::current());
 
         // Quick clicks: only the last one is loaded, and an old answer is not shown.
         let _ = send_to(&mut app, send(Event::Look("x/y".into())));
@@ -1619,12 +1636,13 @@ mod tests {
         let _ = ended(&mut app, true);
 
         let _ = send_to(&mut app, send(Event::Go(Place::Goals)));
-        assert!(hub(&app).chosen.is_none() && view(&app, theme::current()).is_some());
+        assert!(hub(&app).chosen.is_none());
+        let _ = view(&app, theme::current());
         let _ = send_to(&mut app, send(Event::AskAll(Some(1))));
         assert!(hub(&app).ask.as_ref().is_some_and(|ask| ask.text.contains("Download 2 skills")));
         let _ = send_to(&mut app, send(Event::GetAll(Some(1))));
         assert_eq!(app.extra.downloads.as_ref().expect("downloads").all, 2);
-        assert!(view(&app, theme::current()).is_some());
+        let _ = view(&app, theme::current());
     }
 
     #[test]
@@ -1633,7 +1651,8 @@ mod tests {
         let _ = send_to(&mut app, send(Event::Look("a/b/skills/tidy".into())));
         let _ = commands(&mut app);
         let _ = ended(&mut app, false);
-        assert!(commands(&mut app).is_empty() && view(&app, theme::current()).is_some());
+        assert!(commands(&mut app).is_empty());
+        let _ = view(&app, theme::current());
         let _ = send_to(&mut app, send(Event::Look("a/b/skills/tidy".into())));
         assert_eq!(commands(&mut app).len(), 1, "again on a click");
     }

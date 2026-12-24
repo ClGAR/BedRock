@@ -178,6 +178,9 @@ fn take_files(app: &mut App, files: Files, is_first: bool) {
             }
             if !app.extra.is_extra_window {
                 super::home::open(app);
+                if app.status.is_empty() && !cfg!(test) && crate::crash::take_new() {
+                    app.status = "BedRock closed by itself last time. Why is in Settings, Advanced, Crash file".to_string();
+                }
             }
         }
     }

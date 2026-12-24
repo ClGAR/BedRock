@@ -46,6 +46,7 @@ pub mod viewer;
 pub mod previews;
 pub mod quick;
 mod quiet;
+mod backups;
 pub mod preview;
 pub mod settings;
 mod organizer;
@@ -108,6 +109,7 @@ const TAB_BAR_HEIGHT: f32 = 38.0;
 const TAB_MIN_WIDTH: f32 = 140.0;
 const TAB_MAX_WIDTH: f32 = 210.0;
 const WINDOW_CTRL_WIDTH: f32 = 40.0;
+const DRAG_ROOM: f32 = 48.0;
 const RESIZE_EDGE_PX: f32 = 4.0;
 const DOUBLE_CLICK_WINDOW: Duration = Duration::from_millis(350);
 const HEADER_HEIGHT: f32 = 36.0;
@@ -538,6 +540,8 @@ pub enum ViewMode {
     File,
     /// The dashboard.
     Home,
+    /// Skills for the AI.
+    Skills,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -686,6 +690,7 @@ pub enum Message {
     /// Installs the newer version if needed, closes this one and starts that.
     Update,
     Updates(updates::Event),
+    Backups(backups::Event),
     TitlebarPress,
     WindowMinimize,
     WindowToggleMaximize,
@@ -727,6 +732,8 @@ pub enum Message {
     SplitterPress(SplitterSide),
     SplitterRelease,
     GoHome,
+    /// The Skills Hub, or one of its goals.
+    OpenSkills(Option<usize>),
     OpenHomeNote,
     CursorMoved(Point),
     WindowResized(Size),
@@ -4214,7 +4221,7 @@ pub fn update(app: &mut App, message: Message) -> Task<Message> {
     extras::refresh_look(app);
     brain::follow(app);
     quiet::after(app, is_look);
-    let shown = Task::batch([home::refresh(app), categories::refresh(app), skills_hub::follow_settings(app), connect::follow(app)]);
+    let shown = Task::batch([home::refresh(app), categories::refresh(app), skills_hub::follow(app), connect::follow(app)]);
     Task::batch([task, finder::refresh(app), shown])
 }
 
@@ -4777,10 +4784,11 @@ fn handle_message(app: &mut App, message: Message) -> Task<Message> {
                 return iced::window::oldest().and_then(iced::window::toggle_maximize);
             }
             app.last_titlebar_click = Some(now);
-            return iced::window::oldest().and_then(iced::window::drag);
+            return iced::window::oldest().and_then(|id| platform::end_old_drag(id).chain(iced::window::drag(id)));
         }
         Message::Update => return updates::start(app),
         Message::Updates(event) => return updates::update(app, event),
+        Message::Backups(event) => return backups::update(app, event),
         Message::WindowMinimize => {
             return iced::window::oldest().and_then(|id| iced::window::minimize(id, true));
         }
@@ -4798,7 +4806,7 @@ fn handle_message(app: &mut App, message: Message) -> Task<Message> {
             app.window_close_hovered = hovered;
         }
         Message::WindowDragResize(dir) => {
-            return iced::window::oldest().and_then(move |id| iced::window::drag_resize(id, dir));
+            return iced::window::oldest().and_then(move |id| platform::end_old_drag(id).chain(iced::window::drag_resize(id, dir)));
         }
         Message::SetMode(mode) => set_view_mode(app, mode),
         Message::ToggleBoard => {
@@ -5376,6 +5384,7 @@ fn handle_message(app: &mut App, message: Message) -> Task<Message> {
             persist_app_prefs(app);
         }
         Message::GoHome => home::open(app),
+        Message::OpenSkills(goal) => return skills_hub::open(app, goal),
         Message::OpenHomeNote => {
             app.mode = ViewMode::Note;
             app.last_content_mode = ViewMode::Note;
@@ -5418,7 +5427,7 @@ fn handle_message(app: &mut App, message: Message) -> Task<Message> {
         Message::PickVault => {
             let (send, chosen) = iced::futures::channel::oneshot::channel();
             // The dialog blocks, so it gets its own thread.
-            let _ = std::thread::Builder::new().spawn(move || send.send(platform::pick_folder()));
+            let _ = std::thread::Builder::new().spawn(move || send.send(platform::pick_folder("Choose the folder for your notes")));
             return Task::perform(chosen, |folder| Message::PickedVault(folder.ok().flatten()));
         }
         Message::PickedVault(None) => {}
@@ -6087,7 +6096,7 @@ fn handle_message(app: &mut App, message: Message) -> Task<Message> {
             if app.extra.is_extra_window {
                 return Task::none();
             }
-            return Task::batch([cloud::tick(app), launch::poll(app), updates::tick(app)]);
+            return Task::batch([cloud::tick(app), launch::poll(app), updates::tick(app), backups::tick(app)]);
         }
     }
     Task::none()
@@ -6530,7 +6539,7 @@ fn commands(app: &App) -> [(&'static str, &'static str, Message); 33] {
         ("Start Slides", "Show", Message::Slides(slides::Event::Start)),
         (if recorder::is_on(app) { "Stop Recording" } else { "Record Voice Note" }, "Mic", Message::Recorder(recorder::Event::Toggle)),
         ("Footnotes", "[^1]", Message::ShowFootnotes),
-        ("Open Skills Hub", "AI", Message::OpenSettingsAt(settings::SettingsTab::Skills)),
+        ("Open Skills Hub", "AI", Message::OpenSkills(None)),
         ("Sync Now", "Cloud", cloud::sync_message(app)),
         ("Keyboard Shortcuts", "Help", Message::OpenSettingsAt(settings::SettingsTab::Hotkeys)),
         ("Show First Steps", "Help", Message::Extra(extras::Change::Flag(options::Flag::Guide))),
@@ -6681,8 +6690,16 @@ fn set_view_mode(app: &mut App, mode: ViewMode) {
             app.mode = ViewMode::Note;
         }
         ViewMode::File => app.mode = if app.extra.viewer.is_some() { ViewMode::File } else { ViewMode::Note },
-        ViewMode::Home => app.mode = ViewMode::Home,
+        ViewMode::Home | ViewMode::Skills => app.mode = mode,
     }
+}
+
+/// Before a page that belongs to no note. What was typed is saved first.
+fn leave_note(app: &mut App) {
+    flush_all_pending_saves(app);
+    close_transient_overlays(app);
+    app.editing = false;
+    app.editing_block = None;
 }
 
 fn has_transient_overlays(app: &App) -> bool {
@@ -6838,6 +6855,12 @@ fn view_ribbon(app: &App) -> Element<'_, Message> {
             Message::GoHome,
         ),
         ribbon_btn(
+            "Skills for your AI".to_string(),
+            icons::icon(IconKind::Skills, 16.0, color_for(app.mode == ViewMode::Skills)),
+            app.mode == ViewMode::Skills,
+            Message::OpenSkills(None),
+        ),
+        ribbon_btn(
             "Files".to_string(),
             icons::icon(IconKind::Files, 16.0, color_for(app.sidebar_open && app.sidebar_tab == SidebarTab::Files)),
             files_active,
@@ -6869,13 +6892,6 @@ fn view_ribbon(app: &App) -> Element<'_, Message> {
             Message::ToggleBoard,
         ));
     }
-    let is_skills = app.settings_open && app.settings_tab == settings::SettingsTab::Skills;
-    col = col.push(ribbon_btn(
-        "Skills for your AI".to_string(),
-        icons::icon(IconKind::Skills, 16.0, color_for(is_skills)),
-        is_skills,
-        Message::OpenSettingsAt(settings::SettingsTab::Skills),
-    ));
     if app.feat_templates && app.ribbon_show_templates {
         col = col.push(ribbon_btn(
             "Insert template".to_string(),
@@ -7786,6 +7802,8 @@ fn view_tab_bar(app: &App) -> Element<'_, Message> {
         .width(Length::Shrink)
         .height(Length::Fixed(TAB_BAR_HEIGHT));
 
+    // However many tabs are open, some room to grab the window is left beside them.
+    let tabs_scroll = container(tabs_scroll).padding(Padding::ZERO.right(DRAG_ROOM));
     let tabs_area = stack![drag_spacer, tabs_scroll]
         .width(Length::Fill)
         .height(Length::Fixed(TAB_BAR_HEIGHT));
@@ -8128,8 +8146,8 @@ fn note_look(app: &App, p: theme::PaletteTokens) -> blocks::NoteLook<'_> {
 
 fn view_center_pane(app: &App) -> Element<'_, Message> {
     let p = theme::current();
-    // Home belongs to no note, so it has no header either.
-    let has_header = app.mode != ViewMode::Home;
+    // Home and the skills belong to no note, so they have no header either.
+    let has_header = !matches!(app.mode, ViewMode::Home | ViewMode::Skills);
 
     let mut shell = column![];
 
@@ -8347,6 +8365,7 @@ fn view_center_pane(app: &App) -> Element<'_, Message> {
         ViewMode::Kanban => view_kanban_board(app),
         ViewMode::File => viewer::view(app, p),
         ViewMode::Home => home::view(app, p),
+        ViewMode::Skills => skills_hub::view(app, p),
     };
 
     let has_menu_overlay =

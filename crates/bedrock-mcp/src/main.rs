@@ -1545,6 +1545,7 @@ impl ServerHandler for BedRockMcp {
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() {
+    bedrock::crash::watch("bedrock-mcp");
     // A panic would otherwise leave the client waiting forever for an answer.
     let report = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {

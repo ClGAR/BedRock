@@ -43,7 +43,7 @@ A page with a `password` carries its pictures and files inside the locked text, 
 "Save as a folder" makes the same website for Cloudflare Pages, Vercel or your own server.
 
 ## 5. Skills Hub
-1. Open Settings → Skills Hub, or `Ctrl+K` and type "Skills Hub".
+1. Click the cube below Home on the left, or a goal in "Skills for your AI" on Home. `Ctrl+K` and "Skills Hub" works too.
 2. Pick a category or search, press "Preview & Audit", read the safety check, press "Download to Brain". It goes to `skills/<category>/<skill>/` in the vault.
 3. "Installed" → "Export to Agent…" copies a skill to Claude Code, Antigravity or `~/.agents/skills` (Codex and Antigravity). BedRock shows the folder and asks first.
 4. "+ Add GitHub Repo URL" adds any public repository. "Refresh list" looks for new skills.
@@ -103,3 +103,9 @@ Settings → Connect your AI can make it read-only and hide folders.
 A BedRock that was installed with the setup file asks GitHub 10 seconds after its start, and then every 6 hours, for the newest release of `ClGAR/BedRock`. If there is one, **Update** appears at the top. One click downloads the setup file, compares it with the SHA-256 that GitHub measured, installs it and opens BedRock again.
 
 Settings → Advanced → "Look for updates" turns the question off.
+
+## Automatic backup and crash file
+
+Once a day, when a file changed, BedRock copies the notes to `%LOCALAPPDATA%\BedRock\backups`. It keeps the last 7 backups and one for each of the 3 months before. Files that did not change are shared between the backups, so they take their space once (a USB drive with FAT or exFAT cannot share, there every backup is a full copy). Settings → Notes & folders → "Automatic backup" chooses a folder on another drive or turns it off. A backup is a normal folder: open it as a vault, or copy notes out of it. Do not write in a backup, because a shared file belongs to several of them. On this computer, backups of more than 2 GB are not made.
+
+If BedRock closes by itself, `%LOCALAPPDATA%\BedRock\crash.txt` says when and where in the program. Quoted text is left out, because it could be from a note, and the file is never sent anywhere. Settings → Advanced → "Crash file" shows it.

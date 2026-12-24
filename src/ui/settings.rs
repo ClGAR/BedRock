@@ -43,7 +43,6 @@ pub enum SettingsTab {
     Editor,
     FilesVault,
     AiMcp,
-    Skills,
     Hotkeys,
     Advanced,
     /// Not in the menu. Advanced leads to it.
@@ -52,13 +51,12 @@ pub enum SettingsTab {
 
 impl SettingsTab {
     /// In the order of the page.
-    const ALL: [SettingsTab; 8] = [
+    const ALL: [SettingsTab; 7] = [
         SettingsTab::Sync,
         SettingsTab::Appearance,
         SettingsTab::Editor,
         SettingsTab::FilesVault,
         SettingsTab::AiMcp,
-        SettingsTab::Skills,
         SettingsTab::Hotkeys,
         SettingsTab::Advanced,
     ];
@@ -70,7 +68,6 @@ impl SettingsTab {
             SettingsTab::Editor => "Writing",
             SettingsTab::FilesVault => "Notes & folders",
             SettingsTab::AiMcp => "Connect your AI",
-            SettingsTab::Skills => "Skills Hub",
             SettingsTab::Hotkeys => "Keyboard shortcuts",
             SettingsTab::Advanced => "Advanced",
             SettingsTab::Publish => "Website",
@@ -79,7 +76,7 @@ impl SettingsTab {
 
     /// Shown alone, not as a part of the long page.
     pub fn is_own_page(self) -> bool {
-        matches!(self, SettingsTab::Skills | SettingsTab::Publish)
+        self == SettingsTab::Publish
     }
 }
 
@@ -203,8 +200,7 @@ pub fn view_settings(app: &App, p: theme::PaletteTokens) -> Element<'_, Message>
         .height(Length::Fill)
         .padding(Padding::from([26, 18]).bottom(12));
 
-    let hub = query.is_empty().then(|| super::skills_hub::view(app, p)).flatten();
-    let page = if is_website { view_website(app, p) } else { hub.unwrap_or_else(|| responsive(move |size| view_page(app, size, p)).into()) };
+    let page = if is_website { view_website(app, p) } else { responsive(move |size| view_page(app, size, p)).into() };
     let close = button(container(icons::icon(IconKind::Close, 14.0, p.text_muted)).center(Length::Fill))
         .width(30)
         .height(30)
@@ -415,7 +411,7 @@ fn wide_row<'a>(
     .into()
 }
 
-fn small_button<'a>(label: &'a str, message: Message) -> Element<'a, Message> {
+pub(super) fn small_button<'a>(label: &'a str, message: Message) -> Element<'a, Message> {
     button(text(label).size(12))
         .on_press(message)
         .padding([5, 12])
@@ -500,6 +496,7 @@ fn advanced_rows<'a>(app: &'a App, p: theme::PaletteTokens, query: &str) -> Vec<
         ("Version history", "Keeps older versions of your notes on this computer.", part(CoreFeature::Snapshots, app.feat_snapshots)),
         ("Versions kept", "Older versions stored per note.", versions_kept(app, p)),
         option_row(app, Flag::AiCompact, "Short view for AI", "AI tools get long notes as a short view. This adds a preview and a switch to the note menu. Notes are never changed.", p),
+        ("Crash file", "Says why BedRock closed by itself. Nothing from your notes is in it and it is never sent.", crash_file(p)),
         (
             "Connect another AI by hand",
             "For tools that BedRock does not find by itself.",
@@ -707,17 +704,6 @@ fn tab_rows<'a>(
         SettingsTab::Editor => editor_rows(app, p, query),
         SettingsTab::FilesVault => files_vault_rows(app, p, query),
         SettingsTab::AiMcp => ai_mcp_rows(app, p, query),
-        // The page itself is the Hub, this is for the search.
-        SettingsTab::Skills => matching_rows(
-            tab,
-            query,
-            p,
-            vec![(
-                "Skills Hub",
-                "Find skills for AI tools on GitHub, check them and keep them in this vault.",
-                small_button("Open", Message::SetSettingsTab(tab)),
-            )],
-        ),
         SettingsTab::Hotkeys => hotkey_rows(app, p, query),
         SettingsTab::Advanced => advanced_rows(app, p, query),
         SettingsTab::Publish => cloud::publish_rows(app, p, query),
@@ -894,6 +880,10 @@ fn files_vault_rows<'a>(
         let button = button(text(label_of).size(12)).padding([5, 12]).style(theme::outlined_button);
         rows.push(setting_row(label, description, p, button.on_press_maybe((!is_busy).then_some(Message::Extra(Change::Backup)))));
     }
+    let (label, description) = ("Automatic backup", "Once a day, when something changed. Keeps the last 7 and one for each of the 3 months before.");
+    if is_shown(label, description) {
+        rows.push(wide_row(label, description, p, super::backups::view(app, p)));
+    }
     let (label, description) = ("Deleted notes", "The latest ones. Each comes back where it was.");
     if is_shown(label, description) {
         let mut list = column![].spacing(4);
@@ -942,6 +932,13 @@ fn files_vault_rows<'a>(
     }
 
     rows
+}
+
+fn crash_file<'a>(p: theme::PaletteTokens) -> Element<'a, Message> {
+    match crate::crash::file() {
+        Some(file) => small_button("Show", Message::Backups(super::backups::Event::Show(file))),
+        None => text("No crashes").size(12).color(p.text_quiet).into(),
+    }
 }
 
 fn versions_kept<'a>(app: &App, p: theme::PaletteTokens) -> Element<'a, Message> {

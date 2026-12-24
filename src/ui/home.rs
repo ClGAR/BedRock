@@ -13,6 +13,7 @@ use super::options::Flag;
 use super::settings::{SEMIBOLD, SettingsTab};
 use super::space::Inset;
 use super::{App, Message, ViewMode, activity, brain, connect, motion, organizer};
+use super::skill_goals::GOALS;
 use crate::changes::Changes;
 use crate::{starter, templates};
 
@@ -23,6 +24,10 @@ const EDGE: f32 = 24.0;
 const CARD_PADDING: f32 = 16.0;
 const SHOWN_NOTES: usize = 5;
 const NOTE_ROW: f32 = 27.0;
+const SHOWN_GOALS: usize = 5;
+const GOAL_ROW: f32 = 27.0;
+/// The card of the skills without any goals.
+const SKILLS_HEAD: f32 = 84.0;
 /// About the width of a letter in the name of a note.
 const LETTER: f32 = 6.8;
 /// How long the mouse rests on a note before its lines are shown.
@@ -32,12 +37,9 @@ const BRAIN_WIDTH: f32 = 460.0;
 
 /// Shows the dashboard. What was typed is saved first.
 pub fn open(app: &mut App) {
-    super::flush_all_pending_saves(app);
+    super::leave_note(app);
     app.settings_open = false;
     app.settings_query.clear();
-    super::close_transient_overlays(app);
-    app.editing = false;
-    app.editing_block = None;
     app.mode = ViewMode::Home;
     app.last_content_mode = ViewMode::Home;
     app.extra.is_activity_old = true;
@@ -95,8 +97,16 @@ fn guide<'a>(app: &App, p: PaletteTokens) -> Element<'a, Message> {
     };
     let folders = ("Choose your folders", "Say what you do, and get only the folders you need.", "Choose", Message::Organizer(organizer::Event::Open));
     let connect = ("Connect your AI", "Claude, Codex or Antigravity can then read your notes.", "Connect", Message::OpenSettingsAt(SettingsTab::AiMcp));
-    let ask = ("Ask it something", "Paste this question into your AI. It also suggests skills.", "Copy the question", Message::Connect(connect::Event::CopyQuestion));
-    let steps = [(folders, !app.vault_config.presets.is_empty()), (write, state.has_written), (connect, state.has_any()), (ask, state.has_asked)];
+    let ask = ("Ask it something", "Paste this question into your AI.", "Copy the question", Message::Connect(connect::Event::CopyQuestion));
+    let skill = ("Give it a skill", "Choose what it should be good at. Skills work with every AI.", "See skills", Message::OpenSkills(None));
+    let has_skill = app.notes.iter().any(|note| note.ends_with(crate::skills::FILE));
+    let steps = [
+        (folders, !app.vault_config.presets.is_empty()),
+        (write, state.has_written),
+        (connect, state.has_any()),
+        (skill, has_skill),
+        (ask, state.has_asked),
+    ];
     let next = steps.iter().position(|(_, is_done)| !is_done);
     let hide = connect::action(if next.is_none() { "Done, hide this" } else { "Hide" }, next.is_none(), Some(Message::Extra(Change::Flag(Flag::Guide))));
     let mut list = column![].spacing(12);
@@ -173,6 +183,22 @@ fn new_notes<'a>(app: &App, room: f32, shown: usize, p: PaletteTokens) -> Elemen
     list.into()
 }
 
+/// The way to the skills: some things an AI can learn, each a click away.
+fn skills<'a>(shown: usize, p: PaletteTokens) -> container::Container<'a, Message> {
+    let line = |label: &'a str, goal: Option<usize>| {
+        let style = move |_: &iced::Theme, status| button::Style {
+            text_color: if status == button::Status::Active { p.text_muted } else { p.text_primary },
+            ..button::Style::default()
+        };
+        button(text(label).size(13).wrapping(text::Wrapping::None)).style(style).on_press(Message::OpenSkills(goal))
+    };
+    let all = line("See all", None).padding(0);
+    let goals = GOALS.iter().enumerate().take(shown);
+    let goals = column(goals.map(|(at, goal)| line(goal.title, Some(at)).padding([5, 0]).width(Length::Fill).into()));
+    let about = text("What do you want your AI to do?").size(12).color(p.text_quiet);
+    card("Skills for your AI", Some(all.into()), column![about, goals].spacing(4), p)
+}
+
 fn actions<'a>(app: &App, p: PaletteTokens) -> Element<'a, Message> {
     let action = |icon: IconKind, label: &'a str, message: Message| {
         let content = row![icons::icon(icon, 14.0, p.text_muted), text(label).size(13).wrapping(text::Wrapping::None)].spacing(8).align_y(Alignment::Center);
@@ -227,7 +253,11 @@ fn view_map_page(app: &App, size: iced::Size, p: PaletteTokens) -> Element<'_, M
     } else {
         card("New in your brain", None, new_notes(app, side - 2.0 * CARD_PADDING - 12.0, SHOWN_NOTES, p), p).into()
     };
-    let right = column![container(actions(app, p)).align_right(Length::Fill), opaque(news)].spacing(GAP).width(side);
+    // The skills take what the new notes leave free. The first steps lead to them by themselves.
+    let room = size.height - strip_height - 2.0 * EDGE - 36.0 - 2.0 * GAP - (61.0 + SHOWN_NOTES as f32 * NOTE_ROW);
+    let shown = ((room - SKILLS_HEAD) / GOAL_ROW).clamp(0.0, SHOWN_GOALS as f32) as usize;
+    let skills = (!app.options.show_guide && room >= SKILLS_HEAD).then(|| opaque(skills(shown, p)));
+    let right = column![container(actions(app, p)).align_right(Length::Fill)].push(skills).push(opaque(news)).spacing(GAP).width(side);
     let hint = text("Drag to spin · Scroll to zoom").size(11).color(p.text_quiet);
     let left = column![numbers(app, p), Space::new().height(Length::Fill), brain::filter_row(app, p), hint].spacing(8).width(Length::Fill);
 
@@ -251,6 +281,7 @@ fn view_narrow(app: &App, width: f32, p: PaletteTokens) -> Element<'_, Message> 
         brain::filter_row(app, p),
     ]
     .push(app.options.show_guide.then(|| guide(app, p)))
+    .push(skills(SHOWN_GOALS, p))
     .push(card("New in your brain", None, new_notes(app, inner - 2.0 * CARD_PADDING - 12.0, SHOWN_NOTES, p), p))
     .push(card("This week", Some(activity::legend(p)), week(app, 150.0, p), p))
     .push(card("Your year", days, squares, p))

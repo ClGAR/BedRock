@@ -77,6 +77,18 @@ pub fn utc_offset_seconds() -> i64 {
     offset.map_or(0, |offset| (offset as f64 / 900.0).round() as i64 * 900)
 }
 
+/// `2026-12-31`
+pub fn today() -> String {
+    let (year, month, day) = date_of_day((unix_now() + utc_offset_secs()).div_euclid(86_400));
+    format!("{year:04}-{month:02}-{day:02}")
+}
+
+/// `2026-12-31 09:05`
+pub fn local_stamp() -> String {
+    let minutes = (unix_now() + utc_offset_secs()).rem_euclid(86_400) / 60;
+    format!("{} {:02}:{:02}", today(), minutes / 60, minutes % 60)
+}
+
 /// Local date and the seconds since midnight.
 #[cfg(windows)]
 fn local_time() -> Option<(String, i64)> {

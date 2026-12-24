@@ -2,6 +2,7 @@ pub mod ai_compact;
 pub mod backup;
 pub mod categories;
 pub mod changes;
+pub mod crash;
 pub mod frontmatter;
 pub mod graph;
 pub mod guides;

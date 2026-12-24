@@ -99,6 +99,7 @@ pub struct Extra {
     /// When a part of the settings was chosen in the menu.
     pub settings_jump: Option<std::time::Instant>,
     pub updates: super::updates::Updates,
+    pub backups: super::backups::Backups,
     pub background: Slot,
     pub cover: Slot,
     /// Note, `cover` value and size the cover was last looked up for.
@@ -210,6 +211,7 @@ pub fn prepare_settings(app: &mut App) {
         .collect();
     app.extra.deleted = changes::recoverable(&app.vault_root);
     app.extra.deleted.truncate(SHOWN_DELETED);
+    super::backups::look(app);
 }
 
 fn save_vault_config(app: &mut App) {
@@ -220,9 +222,7 @@ fn save_vault_config(app: &mut App) {
 
 /// `Notes backup 2026-12-31`
 fn backup_name(vault: &Path) -> String {
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |time| time.as_secs() as i64);
-    let (year, month, day) = crate::templates::date_of_day((now + crate::templates::utc_offset_secs()).div_euclid(86_400));
-    format!("{} backup {year:04}-{month:02}-{day:02}", super::vault_folder_name(vault))
+    format!("{} backup {}", super::vault_folder_name(vault), crate::templates::today())
 }
 
 pub fn apply(app: &mut App, change: Change) -> Task<Message> {
@@ -369,7 +369,7 @@ pub fn apply(app: &mut App, change: Change) -> Task<Message> {
             let (vault, name) = (app.vault_root.clone(), backup_name(&app.vault_root));
             // The dialog and the copying take a while, so they get their own thread.
             let _ = std::thread::Builder::new().spawn(move || {
-                let made = platform::pick_folder().map(|place| backup::copy(&vault, &place, &name));
+                let made = platform::pick_folder("Choose the folder for the backup").map(|place| backup::copy(&vault, &place, &name));
                 let _ = send.send(made);
             });
             return Task::perform(done, |made| Message::Extra(Change::BackedUp(made.unwrap_or_else(|_| Some(Err("it stopped".to_string()))))));

@@ -654,7 +654,7 @@ fn section<'a>(app: &App, at: usize, name: &str, is_own: bool, count: usize, p: 
     let is_skills = app.extra.categories.names.get(at).is_some_and(|category| category.folder == crate::skills::FOLDER);
     if is_skills {
         let hub = button(icons::icon(IconKind::Skills, 13.0, p.text_quiet)).padding([4, 5]).style(theme::ghost_button);
-        line = line.push(hint(hub.on_press(Message::OpenSettingsAt(super::settings::SettingsTab::Skills)), "Skills Hub".to_string(), Position::Bottom));
+        line = line.push(hint(hub.on_press(Message::OpenSkills(None)), "Skills Hub".to_string(), Position::Bottom));
     } else {
         let add = button(icons::icon(IconKind::Plus, 13.0, p.text_quiet)).padding([4, 5]).style(theme::ghost_button);
         line = line.push(hint(add.on_press(send(Event::AddNote(at))), format!("New note in {name}"), Position::Bottom));

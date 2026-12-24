@@ -43,7 +43,7 @@ pub fn update(app: &mut App, event: Event) -> Task<Message> {
         Event::PickFolder => {
             let (send, chosen) = oneshot::channel();
             // The dialog blocks, so it gets its own thread.
-            let _ = std::thread::Builder::new().spawn(move || send.send(platform::pick_folder()));
+            let _ = std::thread::Builder::new().spawn(move || send.send(platform::pick_folder("Choose the folder for your notes")));
             return Task::perform(chosen, |folder| Message::Welcome(Event::Picked(folder.ok().flatten())));
         }
         Event::Picked(Some(folder)) => app.vault_input = folder.to_string_lossy().into_owned(),
