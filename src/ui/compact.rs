@@ -29,9 +29,9 @@ fn make(app: &App) -> Compact {
     ai_compact::compact(source, ai_compact::settings(source).1)
 }
 
-/// Whether the open note is marked for the short view.
-pub fn is_on(app: &App) -> bool {
-    app.options.ai_compact_tools && app.selected_note.is_some() && ai_compact::settings(app.editor.as_str()).0
+/// Whether AI tools always get the open note in full.
+pub fn is_full(app: &App) -> bool {
+    app.options.ai_compact_tools && app.selected_note.is_some() && !ai_compact::settings(app.editor.as_str()).0
 }
 
 pub fn update(app: &mut App, event: Event) -> Task<Message> {
@@ -40,13 +40,13 @@ pub fn update(app: &mut App, event: Event) -> Task<Message> {
         return Task::none();
     }
     match event {
-        Event::Toggle if is_on(app) => {
-            app.status = "AI Compact is off for this note".to_string();
+        Event::Toggle if is_full(app) => {
+            app.status = "AI tools get a short view of this note when it is long".to_string();
             return super::update(app, Message::RemoveProperty("ai_compact".to_string()));
         }
         Event::Toggle => {
-            if super::apply_set_property(app, "ai_compact", "true") {
-                app.status = "AI tools now get a short view of this note".to_string();
+            if super::apply_set_property(app, "ai_compact", "false") {
+                app.status = "AI tools now always get this note in full".to_string();
             }
         }
         Event::Preview => {
@@ -55,7 +55,7 @@ pub fn update(app: &mut App, event: Event) -> Task<Message> {
             app.extra.compact = Some(Preview { view, tokens });
         }
         Event::Copy => {
-            app.status = "Copied AI-Compact Markdown".to_string();
+            app.status = "Copied the short view".to_string();
             return iced::clipboard::write(make(app).text);
         }
         Event::Close => app.extra.compact = None,
@@ -75,20 +75,20 @@ pub fn menu(app: &App) -> Option<Element<'_, Message>> {
             .padding([5, 8])
             .style(theme::ghost_button)
     };
-    let switch = if is_on(app) { "Turn off AI Compact for this note" } else { "AI Compact for this note" };
+    let switch = if is_full(app) { "Give AI tools the short view" } else { "Give AI tools the full note" };
     let items = column![
         item(switch, Event::Toggle),
-        item("Preview AI Compact View", Event::Preview),
-        item("Copy AI-Compact Markdown", Event::Copy),
+        item("Preview the short view", Event::Preview),
+        item("Copy the short view", Event::Copy),
         menu_divider(),
     ];
     Some(items.spacing(2).into())
 }
 
-/// A quiet word in the header of notes with the short view.
+/// A quiet word in the header of notes that AI tools always get in full.
 pub fn chip(app: &App, p: PaletteTokens) -> Option<Element<'_, Message>> {
-    is_on(app).then(|| {
-        button(text("AI Compact").size(11).color(p.text_quiet).wrapping(text::Wrapping::None))
+    is_full(app).then(|| {
+        button(text("AI: full note").size(11).color(p.text_quiet).wrapping(text::Wrapping::None))
             .on_press(Message::Compact(Event::Preview))
             .padding([3, 6])
             .style(theme::ghost_button)
@@ -126,7 +126,7 @@ pub fn view(app: &App, p: PaletteTokens) -> Option<Element<'_, Message>> {
     };
     let act = |label, event| button(text(label).size(12)).padding([5, 10]).style(theme::ghost_button).on_press(Message::Compact(event));
     let header = row![
-        column![text("AI Compact View").size(14).color(p.text_primary), text(summary).size(11).color(p.text_muted)]
+        column![text("Short view for AI").size(14).color(p.text_primary), text(summary).size(11).color(p.text_muted)]
             .spacing(3)
             .width(Length::Fill),
         act("Copy", Event::Copy),
@@ -136,7 +136,8 @@ pub fn view(app: &App, p: PaletteTokens) -> Option<Element<'_, Message>> {
     .align_y(Alignment::Center);
     let source = text(&view.text).size(12).font(Font::MONOSPACE).color(p.text_muted).width(Length::Fill);
     let body = scrollable(container(source).padding([4, 14])).direction(theme::scrollbar()).style(theme::subtle_scrollable).height(Length::Fill).width(Length::Fill);
-    let note = text("The note itself is never changed.").size(11).color(p.text_quiet);
+    let said = if is_full(app) { "AI tools get this note in full, not this view." } else { "The note itself is never changed." };
+    let note = text(said).size(11).color(p.text_quiet);
     let card = container(column![header, menu_divider(), body, note].spacing(10))
         .padding(16)
         .max_width(820)
@@ -155,12 +156,12 @@ mod tests {
 
     #[test]
     fn nothing_shows_until_the_tools_are_on() {
-        let mut app = test_app("---\nai_compact: true\n---\n# A\n");
+        let mut app = test_app("---\nai_compact: false\n---\n# A\n");
         app.selected_note = Some("C:/none/a.md".into());
         assert!(!app.options.ai_compact_tools, "off by default");
-        assert!(menu(&app).is_none() && !is_on(&app));
+        assert!(menu(&app).is_none() && !is_full(&app));
         app.options.ai_compact_tools = true;
-        assert!(menu(&app).is_some() && is_on(&app));
+        assert!(menu(&app).is_some() && is_full(&app));
     }
 
     #[test]
@@ -170,8 +171,8 @@ mod tests {
         app.selected_note = Some("C:/none/a.md".into());
         app.options.ai_compact_tools = true;
         let _ = send(&mut app, Message::Compact(Event::Toggle));
-        assert!(is_on(&app));
-        assert_eq!(app.editor.as_str(), format!("---\nai_compact: true\n---\n{body}"));
+        assert!(is_full(&app));
+        assert_eq!(app.editor.as_str(), format!("---\nai_compact: false\n---\n{body}"));
         let before = app.editor.text();
         let _ = send(&mut app, Message::Compact(Event::Preview));
         let preview = app.extra.compact.as_ref().expect("open");
@@ -179,7 +180,7 @@ mod tests {
         assert!(view(&app, theme::current()).is_some());
         assert_eq!(app.editor.text(), before);
         let _ = send(&mut app, Message::Compact(Event::Toggle));
-        assert!(!is_on(&app) && app.editor.as_str().ends_with(&body));
+        assert!(!is_full(&app) && app.editor.as_str().ends_with(&body));
         let _ = send(&mut app, Message::Compact(Event::Close));
         assert!(app.extra.compact.is_none());
     }

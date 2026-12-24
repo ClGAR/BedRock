@@ -51,13 +51,15 @@ A page with a `password` carries its pictures and files inside the locked text, 
 The safety check finds known dangers, not all of them. BedRock never runs files of a skill.
 Without a GitHub account GitHub allows 60 requests an hour, so a refresh reads 40 sources at once.
 
-## 6. AI Compact
-1. Settings → Advanced → "Short view for AI".
-2. In a note's `⋮` menu: "AI Compact for this note", "Preview AI Compact View" or "Copy AI-Compact Markdown".
+## 6. Short view for AI
+AI tools get at most 200 lines of a long note by themselves (`ai_max_lines` in the note changes that) and can ask for single sections or the full text. The note is never changed.
 
-AI tools then get at most 200 lines of the note (`ai_max_lines` changes that) and can ask for single sections. The note is never changed.
+1. To always give the full text of a note, add the property `ai_compact: false` to it.
+2. Settings → Advanced → "Short view for AI" adds a switch and a preview to a note's `⋮` menu.
 
-## 7. Connect your AI (19 tools)
+An AI can overwrite a note only after it read the text that is in it now. Older versions stay in "Version history" in the `⋮` menu.
+
+## 7. Connect your AI (21 tools)
 1. Settings → Connect your AI → Connect, next to Claude Code, Codex or Antigravity.
 2. BedRock shows which file changes and asks. Press "Yes, connect".
 3. Start the AI tool again, or open a new chat in it.

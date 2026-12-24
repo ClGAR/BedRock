@@ -4088,12 +4088,25 @@ pub fn theme(app: &App) -> Theme {
     theme::build_theme(app.theme_preset)
 }
 
+/// Keeps the text that is about to be replaced by typed text. Saving goes on without it.
+fn keep_version(app: &App, path: &Path, content: &str) {
+    if app.feat_snapshots {
+        let _ = snapshots::keep_before_typing(&app.vault_root, path, content);
+    }
+}
+
+/// When a version was kept, in the time of this computer.
+fn version_time(version: &snapshots::SnapshotInfo) -> String {
+    cloud::when((version.timestamp_ms / 1000) as f64)
+}
+
 fn flush_disk_and_graph(app: &mut App) -> bool {
     let Some(path) = app.selected_note.clone() else {
         app.dirty_since = None;
         return false;
     };
     let content = app.editor.text();
+    keep_version(app, &path, &content);
     match vault::write_note(&path, &content) {
         Ok(()) => {
             app.graph.update_note(path.clone(), &content);
@@ -4123,6 +4136,7 @@ fn save_current_note(app: &mut App) {
         return;
     };
     let content = app.editor.text();
+    keep_version(app, &path, &content);
     match vault::write_note(&path, &content) {
         Ok(()) => {
             app.graph.update_note(path.clone(), &content);
@@ -5256,7 +5270,7 @@ fn handle_message(app: &mut App, message: Message) -> Task<Message> {
                     app.last_written_note = Some((selected, content));
                     app.is_dirty = false;
                     app.dirty_since = None;
-                    app.status = format!("Restored snapshot {id}");
+                    app.status = "The older version is back. The text before it is in Version history".to_string();
                 }
                 Err(err) => {
                     app.status = format!("Restore failed: {err}");
@@ -6598,7 +6612,7 @@ fn view_palette_overlay(app: &App) -> Element<'_, Message> {
             if app.palette_snapshots.is_empty() {
                 list_col = list_col.push(
                     container(
-                        text("No snapshots for this note")
+                        text("No older versions of this note")
                             .size(12)
                             .color(p.text_quiet),
                     )
@@ -6607,12 +6621,12 @@ fn view_palette_overlay(app: &App) -> Element<'_, Message> {
             } else {
                 let mut count = 0usize;
                 for snap in &app.palette_snapshots {
-                    if fuzzy_match(q, &snap.id) {
+                    if fuzzy_match(q, &version_time(snap)) {
                         count += 1;
                         list_col = list_col.push(
                             button(
                                 row![
-                                    text(snap.id.clone()).size(12).color(p.text_primary),
+                                    text(version_time(snap)).size(12).color(p.text_primary),
                                     Space::new().width(Length::Fill),
                                     text("restore").size(10).color(p.text_quiet),
                                 ]
@@ -6627,7 +6641,7 @@ fn view_palette_overlay(app: &App) -> Element<'_, Message> {
                 }
                 if count == 0 {
                     list_col = list_col.push(
-                        container(text("No matching snapshots").size(12).color(p.text_quiet))
+                        container(text("No matching versions").size(12).color(p.text_quiet))
                             .padding([8, 10]),
                     );
                 }
@@ -8855,13 +8869,13 @@ fn view_snapshots_overlay<'a>(app: &'a App, p: theme::PaletteTokens) -> Element<
     .spacing(4);
 
     if app.palette_snapshots.is_empty() {
-        col = col.push(text("No snapshots yet").size(11).color(p.text_quiet));
+        col = col.push(text("No older versions yet").size(11).color(p.text_quiet));
     } else {
         let mut list = column![].spacing(2);
         for snap in &app.palette_snapshots {
             list = list.push(
                 row![
-                    text(snap.id.clone())
+                    text(version_time(snap))
                         .size(11)
                         .color(p.text_muted)
                         .width(Length::Fill),
@@ -10633,6 +10647,26 @@ Some non-task prose that must not be lost.
         let mut app = test_app("- top\n    - [ ] deep `[ ]` task\n");
         let _ = update(&mut app, Message::ToggleBlockCheck(1));
         assert_eq!(app.editor.text().trim_end(), "- top\n    - [x] deep `[ ]` task");
+    }
+
+    #[test]
+    fn typing_over_a_note_keeps_the_older_text() {
+        let dir = tempfile::tempdir().expect("create tempdir");
+        let path = dir.path().join("A.md");
+        let old = "a line of mine\n".repeat(40);
+        let save = |has_history: bool| {
+            vault::write_note(&path, &old).expect("write note");
+            let mut app = test_app("only this\n");
+            app.feat_snapshots = has_history;
+            app.vault_root = dir.path().to_path_buf();
+            app.selected_note = Some(path.clone());
+            assert!(flush_disk_and_graph(&mut app));
+            snapshots::list_snapshots(dir.path(), &path).expect("list snapshots")
+        };
+        assert!(save(false).is_empty(), "Version history is off");
+        let kept = save(true);
+        assert_eq!(kept.len(), 1);
+        assert_eq!(vault::read_note(&kept[0].path).expect("read snapshot"), old);
     }
 
     #[test]

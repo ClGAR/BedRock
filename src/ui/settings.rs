@@ -499,7 +499,7 @@ fn advanced_rows<'a>(app: &'a App, p: theme::PaletteTokens, query: &str) -> Vec<
         ("Templates", "New notes from the folder templates.", part(CoreFeature::Templates, app.feat_templates)),
         ("Version history", "Keeps older versions of your notes on this computer.", part(CoreFeature::Snapshots, app.feat_snapshots)),
         ("Versions kept", "Older versions stored per note.", versions_kept(app, p)),
-        option_row(app, Flag::AiCompact, "Short view for AI", "Adds a short view of long notes to the note menu. Notes are never changed.", p),
+        option_row(app, Flag::AiCompact, "Short view for AI", "AI tools get long notes as a short view. This adds a preview and a switch to the note menu. Notes are never changed.", p),
         (
             "Connect another AI by hand",
             "For tools that BedRock does not find by itself.",

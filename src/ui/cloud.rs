@@ -1000,7 +1000,7 @@ fn choice<'a>(label: String, is_active: bool, event: Event) -> Element<'a, Messa
 }
 
 /// `2026-12-31 10:20` in the time of this computer.
-fn when(seconds: f64) -> String {
+pub(super) fn when(seconds: f64) -> String {
     let seconds = seconds as i64 + templates::utc_offset_seconds();
     let (year, month, day) = templates::date_of_day(seconds.div_euclid(86_400));
     let clock = seconds.rem_euclid(86_400);

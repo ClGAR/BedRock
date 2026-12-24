@@ -32,13 +32,14 @@ pub struct Section {
     pub end: usize,
 }
 
-/// `ai_compact` and `ai_max_lines` of a note.
+/// Whether AI tools get the short view of a note when it is long, and its lines. They do unless
+/// the note says `ai_compact: false`. `ai_max_lines` changes the number.
 pub fn settings(md: &str) -> (bool, usize) {
     // The app asks for every frame, so the text below is left out.
     let head = md.find("\n---").map_or(md, |end| &md[..end + 4]);
     let properties = md.starts_with("---").then(|| frontmatter::parse_frontmatter(head).0).flatten();
     let get = |key: &str| properties.as_ref().and_then(|properties| properties.get_property(key));
-    let is_on = get("ai_compact").is_some_and(|value| value.trim().eq_ignore_ascii_case("true"));
+    let is_on = !get("ai_compact").is_some_and(|value| value.trim().eq_ignore_ascii_case("false"));
     let lines = get("ai_max_lines").and_then(|value| value.trim().parse().ok()).unwrap_or(DEFAULT_LINES);
     (is_on, lines.clamp(FEWEST_LINES, MOST_LINES))
 }
@@ -472,7 +473,7 @@ mod tests {
 
     #[test]
     fn notes_choose_for_themselves() {
-        assert_eq!(settings("# A\n"), (false, 200));
+        assert_eq!(settings("# A\n"), (true, 200));
         assert_eq!(settings("---\nai_compact: true\nai_max_lines: 80\n---\n"), (true, 80));
         assert_eq!(settings("---\nai_compact: false\nai_max_lines: 1\n---\n"), (false, 20));
     }
