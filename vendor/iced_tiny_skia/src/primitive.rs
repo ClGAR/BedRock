@@ -24,7 +24,10 @@ impl Picture {
     /// Creates a picture. Missing pixels are transparent.
     pub fn new(width: u32, height: u32, mut data: Vec<u32>) -> Self {
         data.resize(width as usize * height as usize, 0);
-        let is_opaque = data.iter().all(|pixel| pixel >> 24 == 0xFF);
+        // In pieces the processor can take many pixels of at once.
+        let is_opaque = data
+            .chunks(4096)
+            .all(|part| part.iter().fold(u32::MAX, |all, pixel| all & pixel) >> 24 == 0xFF);
         Self {
             pixels: Arc::new(PicturePixels { width, height, data, is_opaque }),
             placed: RefCell::new(None),

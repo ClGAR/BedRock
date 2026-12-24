@@ -9,8 +9,9 @@ use std::sync::OnceLock;
 /// Red, green, blue; `1.0` is about as bright as the screen gets.
 pub type Rgb = [f32; 3];
 
-/// Rows per band. Each thread only holds the light of one band at a time.
-const BAND: usize = 48;
+/// Rows per band. Each thread only holds the light of one band at a time, and a small band
+/// stays in the fast memory of the processor.
+const BAND: usize = 16;
 /// The haze is this much smaller than the picture and smoothed when shown.
 pub const HAZE_SCALE: usize = 4;
 const THREADS: usize = 6;
@@ -322,11 +323,21 @@ impl Haze {
         for (out, (a, b)) in row.iter_mut().zip(upper.iter().zip(lower)) {
             *out = std::array::from_fn(|i| a[i] + (b[i] - a[i]) * down);
         }
-        for (x, pixel) in line.iter_mut().enumerate() {
-            let at = ((x as f32 + 0.5) / HAZE_SCALE as f32 - 0.5).max(0.0);
-            let (left, right) = (at as usize, at.fract());
-            let (a, b) = (row[left], row[left + 1]);
-            *pixel = std::array::from_fn(|i| a[i] + (b[i] - a[i]) * right);
+        // The first pixels lie left of the middle of the first cell.
+        const FIRST: usize = HAZE_SCALE / 2;
+        let (start, rest) = line.split_at_mut(FIRST.min(line.len()));
+        start.fill(row[0]);
+        for (pixels, cells) in rest.chunks_mut(HAZE_SCALE).zip(row.windows(2)) {
+            let (a, b) = (cells[0], cells[1]);
+            if a == [0.0; 4] && b == [0.0; 4] {
+                pixels.fill([0.0; 4]);
+                continue;
+            }
+            let step: [f32; 4] = std::array::from_fn(|i| (b[i] - a[i]) / HAZE_SCALE as f32);
+            for (number, pixel) in pixels.iter_mut().enumerate() {
+                let right = number as f32 + 0.5;
+                *pixel = std::array::from_fn(|i| a[i] + step[i] * right);
+            }
         }
     }
 }
@@ -343,16 +354,17 @@ fn add_spot(
     const SMALL: usize = 48;
     /// What is left of the light at the cut-off. Taken away, so no edge shows there.
     const REST: f32 = 0.026;
-    let reach = (sigma * 2.7).ceil();
-    let (x0, x1) = ((at[0] - reach).floor(), (at[0] + reach).ceil());
-    let (y0, y1) = ((at[1] - reach).floor(), (at[1] + reach).ceil());
+    // Only pixels whose middle is within reach. Most lights are tiny, so every one counts.
+    let reach = sigma * 2.7;
+    let (x0, x1) = ((at[0] - reach - 0.5).ceil(), (at[0] + reach - 0.5).floor());
+    let (y0, y1) = ((at[1] - reach - 0.5).ceil(), (at[1] + reach - 0.5).floor());
     if x1 < 0.0 || x0 >= width as f32 || y1 < rows.start as f32 || y0 >= rows.end as f32 {
         return;
     }
     let (x0, x1) = (x0.max(0.0) as usize, (x1 as usize + 1).min(width));
     let (y0, y1) = ((y0.max(rows.start as f32)) as usize, (y1 as usize + 1).min(rows.end));
     let falloff = -0.5 / (sigma * sigma);
-    let count = x1 - x0;
+    let count = x1.saturating_sub(x0);
     let (mut few, mut many) = ([0.0_f32; SMALL], Vec::new());
     let across = if count <= SMALL {
         &mut few[..count]
@@ -364,6 +376,7 @@ fn add_spot(
         let dx = (x0 + i) as f32 + 0.5 - at[0];
         *weight = (fast_exp(dx * dx * falloff) - REST).max(0.0);
     }
+    let light = [light[0], light[1], light[2], 0.0];
     for y in y0..y1 {
         let dy = y as f32 + 0.5 - at[1];
         let down = (fast_exp(dy * dy * falloff) - REST).max(0.0);
@@ -371,9 +384,8 @@ fn add_spot(
         let line = &mut buffer[start..start + count];
         for (pixel, weight) in line.iter_mut().zip(across.iter()) {
             let w = weight * down;
-            pixel[0] += light[0] * w;
-            pixel[1] += light[1] * w;
-            pixel[2] += light[2] * w;
+            // All four at once is one step for the processor.
+            *pixel = std::array::from_fn(|i| pixel[i] + light[i] * w);
         }
     }
 }
@@ -492,11 +504,19 @@ impl Scene {
         let grains = GRAIN.get_or_init(|| {
             (0..GRAIN_SIZE * GRAIN_SIZE).map(|i| hash(i as i32, 3, 7) - 0.5).collect()
         });
+        // Light takes the page toward white, on paper toward black.
+        let from: [f32; 4] = std::array::from_fn(|i| if i < 3 { back[i] * 255.0 + 0.5 } else { 0.0 });
+        let way: [f32; 4] = std::array::from_fn(|i| match i {
+            3 => 0.0,
+            _ if self.is_paper => -back[i] * 255.0,
+            _ => (1.0 - back[i]) * 255.0,
+        });
         for (row, (lights, pixels)) in light
             .chunks(self.width)
             .zip(out.chunks_mut(self.width))
             .enumerate()
         {
+            let grains = &grains[(first + row) % GRAIN_SIZE * GRAIN_SIZE..][..GRAIN_SIZE];
             for (x, (light, pixel)) in lights.iter().zip(pixels).enumerate() {
                 if light[0] + light[1] + light[2] < EMPTY {
                     *pixel = empty;
@@ -504,22 +524,14 @@ impl Scene {
                 }
                 // A little of each color spills into the others, so bright light turns white.
                 let spill = (light[0] + light[1] + light[2]) * 0.06;
-                let mut color = 0xFF00_0000;
-                let grain =
-                    grains[(first + row) % GRAIN_SIZE * GRAIN_SIZE + x % GRAIN_SIZE];
-                for i in 0..3 {
+                let grain = grains[x % GRAIN_SIZE];
+                let bytes: [f32; 4] = std::array::from_fn(|i| {
                     let value = light[i] + spill * spill;
-                    let shown = value * (1.0 + value * 0.22) / (1.0 + value);
-                    let shown = shown.min(1.0);
-                    let mixed = if self.is_paper {
-                        back[i] * (1.0 - shown)
-                    } else {
-                        back[i] + (1.0 - back[i]) * shown
-                    };
-                    let byte = (mixed * 255.0 + 0.5 + grain).clamp(0.0, 255.0) as u32;
-                    color |= byte << (16 - 8 * i);
-                }
-                *pixel = color;
+                    let shown = (value * (1.0 + value * 0.22) / (1.0 + value)).min(1.0);
+                    (from[i] + way[i] * shown + grain).clamp(0.0, 255.0)
+                });
+                let [red, green, blue, _] = bytes.map(|part| part as i32 as u32);
+                *pixel = 0xFF00_0000 | red << 16 | green << 8 | blue;
             }
         }
     }

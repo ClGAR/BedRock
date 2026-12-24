@@ -36,7 +36,8 @@ serde = { version = "1.0.230", features = ["derive"] }
 tempfile = "3.27.0"
 
 [profile.release]
-lto = "thin"
+lto = "fat"
+codegen-units = 1
 strip = true
 
 [patch.crates-io]

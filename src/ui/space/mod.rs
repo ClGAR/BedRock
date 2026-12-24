@@ -36,7 +36,7 @@ const CLICK_DISTANCE: f32 = 5.0;
 const HIT_DISTANCE: f32 = 13.0;
 const DOUBLE_CLICK: Duration = Duration::from_millis(350);
 /// The scene rests after this long without any input. Home is often left open.
-const REST_AFTER: Duration = Duration::from_secs(40);
+const REST_AFTER: Duration = Duration::from_secs(20);
 /// How fast a thrown scene slows down, per second.
 const DRAG: f32 = 2.4;
 /// Links that are always shown, as nerves of the brain or as the net of a few notes.
@@ -1381,6 +1381,8 @@ pub struct SpaceView<'a> {
 fn fade_edges(pixels: &mut [u32], width: usize, page: Color, reach: f32) {
     let height = pixels.len() / width.max(1);
     let page = [page.b, page.g, page.r, 1.0].map(|part| part * 255.0);
+    // Most of the edge is empty space, which has this color already.
+    let empty = u32::from_le_bytes(page.map(|part| (part + 0.5) as u8));
     let near = |at: usize, size: usize| (at.min(size - 1 - at) as f32 / reach).min(1.0);
     for (y, line) in pixels.chunks_exact_mut(width.max(1)).enumerate() {
         let down = near(y, height);
@@ -1390,6 +1392,9 @@ fn fade_edges(pixels: &mut [u32], width: usize, page: Color, reach: f32) {
         let start = side + rest.len().saturating_sub(side);
         let right = rest.iter_mut().skip(start - side).enumerate().map(|(i, pixel)| (start + i, pixel));
         for (x, pixel) in left.iter_mut().enumerate().chain(right) {
+            if *pixel == empty {
+                continue;
+            }
             let part = down * near(x, width);
             if part < 1.0 {
                 let part = part * part * (3.0 - 2.0 * part);
