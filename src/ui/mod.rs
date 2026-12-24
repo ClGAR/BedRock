@@ -6856,7 +6856,7 @@ fn view_ribbon(app: &App) -> Element<'_, Message> {
         ),
         ribbon_btn(
             "Skills for your AI".to_string(),
-            icons::icon(IconKind::Skills, 16.0, color_for(app.mode == ViewMode::Skills)),
+            icons::icon(IconKind::Skills, 19.0, color_for(app.mode == ViewMode::Skills)),
             app.mode == ViewMode::Skills,
             Message::OpenSkills(None),
         ),

@@ -719,11 +719,31 @@ impl IconProgram {
                     stroke_poly(frame, &[(x, y), (x + 7.0, y), (x + 7.0, y + 7.0), (x, y + 7.0)], true);
                 }
             }
-            // A box with a lid.
+            // A brain from the side, with its stem and three folds.
             IconKind::Skills => {
-                stroke_poly(frame, &[(12.0, 2.8), (20.0, 7.2), (20.0, 16.8), (12.0, 21.2), (4.0, 16.8), (4.0, 7.2)], true);
-                stroke_poly(frame, &[(4.0, 7.2), (12.0, 11.7), (20.0, 7.2)], false);
-                stroke_line(frame, 12.0, 11.7, 12.0, 21.2);
+                let outline = Path::new(|b| {
+                    b.move_to(p(6.2, 16.6));
+                    b.bezier_curve_to(p(2.6, 16.4), p(1.4, 12.4), p(3.6, 10.2));
+                    b.bezier_curve_to(p(2.8, 6.6), p(6.0, 4.6), p(8.2, 5.2));
+                    b.bezier_curve_to(p(10.0, 2.6), p(14.4, 2.8), p(15.6, 4.8));
+                    b.bezier_curve_to(p(19.0, 4.4), p(21.2, 7.4), p(20.2, 10.0));
+                    b.bezier_curve_to(p(23.0, 12.2), p(21.6, 16.4), p(18.2, 16.4));
+                    b.bezier_curve_to(p(17.2, 18.2), p(14.6, 18.4), p(13.4, 17.2));
+                    b.bezier_curve_to(p(11.4, 18.6), p(7.6, 18.6), p(6.2, 16.6));
+                    b.close();
+                });
+                let inside = Path::new(|b| {
+                    b.move_to(p(13.4, 17.2));
+                    b.bezier_curve_to(p(13.4, 19.0), p(14.2, 20.2), p(15.6, 21.0));
+                    b.move_to(p(8.2, 5.2));
+                    b.bezier_curve_to(p(7.6, 7.4), p(8.8, 9.0), p(10.8, 9.0));
+                    b.move_to(p(20.2, 10.0));
+                    b.bezier_curve_to(p(18.4, 11.6), p(15.8, 11.2), p(15.0, 9.4));
+                    b.move_to(p(6.4, 12.6));
+                    b.bezier_curve_to(p(8.6, 11.8), p(11.2, 12.6), p(11.4, 14.6));
+                });
+                frame.stroke(&outline, stroke);
+                frame.stroke(&inside, stroke);
             }
             IconKind::Lightbulb => {
                 stroke_circle(frame, 12.0, 9.5, 6.0);

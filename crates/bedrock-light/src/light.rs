@@ -775,9 +775,50 @@ pub fn fade_edges(pixels: &mut [u32], width: usize, page: Rgb, reach: f32) {
     }
 }
 
+/// Takes the page out of a picture, so that something else can be behind it. What is left is
+/// only as solid as it has to be to look the same over the page. The colors are premultiplied.
+pub fn take_page_out(pixels: &mut [u32], page: Rgb) {
+    let page = [page[2], page[1], page[0]].map(|part| (part * 255.0 + 0.5) as u8);
+    let empty = u32::from_le_bytes([page[0], page[1], page[2], 255]);
+    for pixel in pixels {
+        if *pixel == empty {
+            *pixel = 0;
+            continue;
+        }
+        let old = pixel.to_le_bytes();
+        let solid = (0..3).fold(0_u32, |most, i| {
+            let (now, page) = (u32::from(old[i]), u32::from(page[i]));
+            let part = if now > page { ((now - page) * 255).div_ceil(255 - page) } else if page > 0 { ((page - now) * 255).div_ceil(page) } else { 0 };
+            most.max(part)
+        });
+        let left = |i: usize| (u32::from(old[i]).saturating_sub(u32::from(page[i]) * (255 - solid) / 255)).min(solid) as u8;
+        *pixel = u32::from_le_bytes([left(0), left(1), left(2), solid as u8]);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn without_its_page_a_picture_looks_the_same_over_it() {
+        for page in [[0.0, 0.0, 0.0], [0.05, 0.06, 0.09], [0.97, 0.96, 0.92], [1.0, 1.0, 1.0]] {
+            let back = [page[2], page[1], page[0]].map(|part: f32| (part * 255.0 + 0.5) as u32);
+            let mut pixels = vec![u32::from_le_bytes([back[0] as u8, back[1] as u8, back[2] as u8, 255])];
+            pixels.extend([[0, 0, 0], [255, 255, 255], [200, 90, 10], [13, 14, 20], [250, 240, 230]].map(|[b, g, r]| u32::from_le_bytes([b, g, r, 255])));
+            let before = pixels.clone();
+            take_page_out(&mut pixels, page);
+            assert_eq!(pixels[0], 0, "the page itself is gone");
+            for (was, now) in before.iter().zip(&pixels) {
+                let (was, now) = (was.to_le_bytes(), now.to_le_bytes());
+                for i in 0..3 {
+                    assert!(now[i] <= now[3], "premultiplied");
+                    let shown = u32::from(now[i]) + back[i] * (255 - u32::from(now[3])) / 255;
+                    assert!(shown.abs_diff(u32::from(was[i])) <= 1, "{was:?} became {shown} over {back:?}");
+                }
+            }
+        }
+    }
 
     fn scene(width: usize, height: usize) -> Scene {
         let mut scene = Scene { width, height, ..Scene::default() };

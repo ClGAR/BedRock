@@ -43,7 +43,7 @@ A page with a `password` carries its pictures and files inside the locked text, 
 "Save as a folder" makes the same website for Cloudflare Pages, Vercel or your own server.
 
 ## 5. Skills Hub
-1. Click the cube below Home on the left, or a goal in "Skills for your AI" on Home. `Ctrl+K` and "Skills Hub" works too.
+1. Click the brain below Home on the left, or a goal in "Skills for your AI" on Home. `Ctrl+K` and "Skills Hub" works too.
 2. Pick a category or search, press "Preview & Audit", read the safety check, press "Download to Brain". It goes to `skills/<category>/<skill>/` in the vault.
 3. "Installed" → "Export to Agent…" copies a skill to Claude Code, Antigravity or `~/.agents/skills` (Codex and Antigravity). BedRock shows the folder and asks first.
 4. "+ Add GitHub Repo URL" adds any public repository. "Refresh list" looks for new skills.

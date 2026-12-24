@@ -22,7 +22,7 @@ use iced_tiny_skia::Picture;
 use bedrock_light::black_hole::{self, BlackHole, Heat};
 pub use bedrock_light::light::NoteShape;
 pub(super) use bedrock_light::light::clouds;
-use bedrock_light::light::{Ball, Bead, Globe, HAZE_SCALE, Haze, Rgb, Scene, Star, Sun, fade_edges, hash};
+use bedrock_light::light::{Ball, Bead, Globe, HAZE_SCALE, Haze, Rgb, Scene, Star, Sun, fade_edges, hash, take_page_out};
 use super::graph_styles::{ARM_WINDING, GraphStyle, brain_spot, noise};
 use super::graph_view::{GraphLayout, LabelAreas, truncate_label};
 use super::{Message, theme};
@@ -722,6 +722,10 @@ impl Space {
         match look.place {
             Place::Home => fade_edges(&mut pixels, width, self.scene.background, 34.0 * ps),
             Place::Example => fade_edges(&mut pixels, width, self.scene.background, 60.0 * ps),
+        }
+        // The user's own picture is behind the page.
+        if look.palette.page.a == 0.0 {
+            take_page_out(&mut pixels, self.scene.background);
         }
         self.picture = Some(Picture::new(width as u32, height as u32, pixels));
         self.needs_frame = false;

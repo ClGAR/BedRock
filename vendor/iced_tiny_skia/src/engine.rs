@@ -919,7 +919,7 @@ fn draw_picture(
     let stride = target.width() as usize;
     let data: &mut [u32] = bytemuck::cast_slice_mut(target.data_mut());
 
-    if picture.is_opaque && scale > 1.001 && picture.width > 1 && picture.height > 1 {
+    if scale > 1.001 && picture.width > 1 && picture.height > 1 {
         // Position between two source pixels: the first one and how far, of 256.
         let between = |at: f32, start: f32, size: u32| {
             let at = ((at + 0.5 - start) / scale - 0.5).clamp(0.0, size as f32 - 1.001);
@@ -937,7 +937,7 @@ fn draw_picture(
                 for (pixel, &(x, right)) in line[x0..x1].iter_mut().zip(&columns) {
                     let above = between_colors(upper[x], upper[x + 1], right);
                     let below = between_colors(lower[x], lower[x + 1], right);
-                    *pixel = between_colors(above, below, down);
+                    *pixel = blend(between_colors(above, below, down), *pixel);
                 }
             }
         };
@@ -990,6 +990,9 @@ fn blend(over: u32, under: u32) -> u32 {
     let rest = 255 - (over >> 24);
     if rest == 0 {
         return over;
+    }
+    if over == 0 {
+        return under;
     }
     let mix = |shift: u32| {
         let below = (under >> shift) & 0xFF;
