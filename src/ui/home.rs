@@ -12,7 +12,7 @@ use super::extras::Change;
 use super::options::Flag;
 use super::settings::{SEMIBOLD, SettingsTab};
 use super::space::Inset;
-use super::{App, Message, ViewMode, activity, brain, connect, motion, organizer};
+use super::{App, Message, ViewMode, activity, brain, connect, motion, organizer, tour};
 use super::skill_goals::GOALS;
 use crate::changes::Changes;
 use crate::{starter, templates};
@@ -121,7 +121,8 @@ fn guide<'a>(app: &App, p: PaletteTokens) -> Element<'a, Message> {
         .width(Length::Fill);
         list = list.push(row![mark.size(14).width(18), words].spacing(8));
     }
-    card("First steps", Some(hide), list, p).into()
+    let tour = container(connect::action("Take the tour", false, Some(Message::Tour(tour::Event::Start)))).padding(iced::Padding::ZERO.left(26));
+    card("First steps", Some(hide), list.push(tour), p).into()
 }
 
 /// The lines that came in green and those that went in red.
@@ -206,7 +207,7 @@ fn actions<'a>(app: &App, p: PaletteTokens) -> Element<'a, Message> {
     };
     row![]
         .push(app.feat_daily_notes.then(|| action(IconKind::Calendar, "Today's note", Message::OpenDailyNote)))
-        .push(action(IconKind::Edit, "New note", Message::StartCreateNote))
+        .push(container(action(IconKind::Edit, "New note", Message::StartCreateNote)).id(tour::id(tour::Spot::NewNote)))
         .spacing(8)
         .into()
 }
@@ -267,7 +268,7 @@ fn view_map_page(app: &App, size: iced::Size, p: PaletteTokens) -> Element<'_, M
     let inset = Inset { top: 10.0, right: beside, bottom: 6.0, left: beside.min(size.width - beside - BRAIN_WIDTH).max(0.0) };
     let left = container(left).padding(iced::Padding::from(EDGE).right(beside));
     let right = container(right).padding(EDGE).align_right(Length::Fill);
-    let top = stack![brain::home_map(app, inset, false, p), left, right].width(Length::Fill).height(Length::Fill);
+    let top = stack![container(brain::home_map(app, inset, false, p)).id(tour::id(tour::Spot::Map)), left, right].width(Length::Fill).height(Length::Fill);
     column![top, container(strip).padding(iced::Padding::from(EDGE).top(0))].into()
 }
 
@@ -277,7 +278,7 @@ fn view_narrow(app: &App, width: f32, p: PaletteTokens) -> Element<'_, Message> 
     let (days, squares) = year(app, inner - 2.0 * CARD_PADDING, p);
     let page = column![
         row![numbers(app, p), container(actions(app, p)).align_right(Length::Fill)].spacing(GAP).wrap(),
-        container(brain::home_map(app, Inset::default(), true, p)).height((inner * 0.85).min(380.0)),
+        container(brain::home_map(app, Inset::default(), true, p)).id(tour::id(tour::Spot::Map)).height((inner * 0.85).min(380.0)),
         brain::filter_row(app, p),
     ]
     .push(app.options.show_guide.then(|| guide(app, p)))

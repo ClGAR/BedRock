@@ -57,6 +57,7 @@ pub mod space;
 pub mod table;
 pub mod theme;
 pub mod updates;
+mod tour;
 pub mod welcome;
 pub mod wrap;
 
@@ -836,6 +837,7 @@ pub enum Message {
     Skills(skills_hub::Event),
     Connect(connect::Event),
     Welcome(welcome::Event),
+    Tour(tour::Event),
     Categories(categories::Event),
     Organizer(organizer::Event),
     CopyText(String),
@@ -3808,6 +3810,15 @@ fn handle_event_with_slides(
     if matches!(event, Event::Keyboard(_)) { slides::key(&event) } else { handle_event(event, status, id) }
 }
 
+/// During the tour, the keys go through its steps.
+fn handle_event_with_tour(
+    event: Event,
+    status: iced::event::Status,
+    id: iced::window::Id,
+) -> Option<Message> {
+    if matches!(event, Event::Keyboard(_)) { tour::key(&event) } else { handle_event(event, status, id) }
+}
+
 /// Shortcuts would change the vault behind the welcome page.
 fn handle_event_without_keys(
     event: Event,
@@ -3874,6 +3885,8 @@ pub fn subscription(app: &App) -> Subscription<Message> {
     set_track_cursor(app.dragging_splitter.is_some() || app.extra.drag.is_some());
     let keys = if app.extra.welcome.is_some() {
         iced::event::listen_with(handle_event_without_keys)
+    } else if app.extra.tour.is_some() {
+        iced::event::listen_with(handle_event_with_tour)
     } else if app.extra.slides.is_some() {
         iced::event::listen_with(handle_event_with_slides)
     } else {
@@ -4196,6 +4209,7 @@ fn shown_place(app: &App) -> (ViewMode, Option<PathBuf>, usize, bool, SidebarTab
 pub fn update(app: &mut App, message: Message) -> Task<Message> {
     let opened = app.extra.opened;
     let is_look = matches!(message, Message::PollWatcher);
+    let is_found = matches!(message, Message::Tour(tour::Event::Found(..)));
     let before = (app.settings_open && !is_look).then(|| shown_place(app));
     let mut task = handle_message(app, message);
     // The bars beside the settings stay usable: going somewhere leaves the settings.
@@ -4222,7 +4236,8 @@ pub fn update(app: &mut App, message: Message) -> Task<Message> {
     brain::follow(app);
     quiet::after(app, is_look);
     let shown = Task::batch([home::refresh(app), categories::refresh(app), skills_hub::follow(app), connect::follow(app)]);
-    Task::batch([task, finder::refresh(app), shown])
+    let tour = if is_look || is_found { Task::none() } else { tour::follow(app) };
+    Task::batch([task, finder::refresh(app), shown, tour])
 }
 
 /// Font for notes: an installed one by name, or the Sans, Mono or Serif choice.
@@ -5800,6 +5815,7 @@ fn handle_message(app: &mut App, message: Message) -> Task<Message> {
         Message::Skills(event) => return skills_hub::update(app, event),
         Message::Connect(event) => return connect::update(app, event),
         Message::Welcome(event) => return welcome::update(app, event),
+        Message::Tour(event) => tour::update(app, event),
         Message::Categories(event) => return categories::update(app, event),
         Message::Organizer(event) => return organizer::update(app, event),
         Message::CopyText(text) => return iced::clipboard::write(text),
@@ -6119,7 +6135,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
 
     if app.sidebar_open {
         panes = panes
-            .push(view_left_pane(app))
+            .push(container(view_left_pane(app)).id(tour::id(tour::Spot::Files)))
             .push(view_splitter(app, SplitterSide::Left));
     }
 
@@ -6499,6 +6515,9 @@ pub fn view(app: &App) -> Element<'_, Message> {
         ));
     }
 
+    if let Some(tour) = tour::view(app, p) {
+        layers = layers.push(tour);
+    }
     if let Some(slides) = slides::view(app, note_look(app, p), p) {
         return layers.push(slides).into();
     }
@@ -6510,7 +6529,7 @@ fn new_window(app: &App) -> Message {
 }
 
 /// What the search box offers besides notes, as name, keys and message.
-fn commands(app: &App) -> [(&'static str, &'static str, Message); 33] {
+fn commands(app: &App) -> [(&'static str, &'static str, Message); 34] {
     [
         ("Home", "Ctrl+Shift+A", Message::GoHome),
         ("New Note", "Ctrl+N", Message::StartCreateNote),
@@ -6542,6 +6561,7 @@ fn commands(app: &App) -> [(&'static str, &'static str, Message); 33] {
         ("Open Skills Hub", "AI", Message::OpenSkills(None)),
         ("Sync Now", "Cloud", cloud::sync_message(app)),
         ("Keyboard Shortcuts", "Help", Message::OpenSettingsAt(settings::SettingsTab::Hotkeys)),
+        ("Take the Tour", "Help", Message::Tour(tour::Event::Start)),
         ("Show First Steps", "Help", Message::Extra(extras::Change::Flag(options::Flag::Guide))),
         ("Show Welcome Page", "Help", Message::Welcome(welcome::Event::Open)),
         ("Publish Website", "Cloud", Message::OpenSettingsAt(settings::SettingsTab::Publish)),
@@ -6854,12 +6874,13 @@ fn view_ribbon(app: &App) -> Element<'_, Message> {
             app.mode == ViewMode::Home,
             Message::GoHome,
         ),
-        ribbon_btn(
+        container(ribbon_btn(
             "Skills for your AI".to_string(),
             icons::icon(IconKind::Skills, 19.0, color_for(app.mode == ViewMode::Skills)),
             app.mode == ViewMode::Skills,
             Message::OpenSkills(None),
-        ),
+        ))
+        .id(tour::id(tour::Spot::Skills)),
         ribbon_btn(
             "Files".to_string(),
             icons::icon(IconKind::Files, 16.0, color_for(app.sidebar_open && app.sidebar_tab == SidebarTab::Files)),
@@ -7370,6 +7391,7 @@ fn view_left_pane(app: &App) -> Element<'_, Message> {
     .padding(7)
     .style(theme::ghost_button);
     let settings_btn = hint(settings_btn, with_keys("Settings", Action::Settings), Position::Top);
+    let settings_btn = container(settings_btn).id(tour::id(tour::Spot::Settings));
 
     let footer_row = container(
         row![vault_btn, settings_btn]
@@ -7974,7 +7996,7 @@ fn view_tab_bar(app: &App) -> Element<'_, Message> {
                 sidebar_tab_btn("Categories".to_string(), IconKind::Categories, SidebarTab::Categories),
                 sidebar_tab_btn("Tags".to_string(), IconKind::Tag, SidebarTab::Tags),
                 sidebar_tab_btn("Bookmarks".to_string(), IconKind::Bookmark, SidebarTab::Bookmarks),
-                sidebar_tab_btn(with_keys("Search", Action::FocusSearch), IconKind::Search, SidebarTab::Search),
+                container(sidebar_tab_btn(with_keys("Search", Action::FocusSearch), IconKind::Search, SidebarTab::Search)).id(tour::id(tour::Spot::Search)),
                 mouse_area(Space::new().width(Length::Fill).height(Length::Fill))
                     .on_press(Message::TitlebarPress),
             ]

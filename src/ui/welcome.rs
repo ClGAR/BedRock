@@ -10,7 +10,7 @@ use iced::{Alignment, Element, Length, Task};
 use super::icons::{self, IconKind};
 use super::settings::{self, SettingsTab};
 use super::theme::{self, PaletteTokens, ThemePreset};
-use super::{App, Message, cloud, home, platform};
+use super::{App, Message, cloud, home, platform, tour};
 
 const WIDTH: f32 = 560.0;
 
@@ -70,6 +70,10 @@ pub fn update(app: &mut App, event: Event) -> Task<Message> {
             if let Some(way) = sign_in {
                 let page = super::update(app, Message::OpenSettingsAt(SettingsTab::Sync));
                 return Task::batch([opened, page, super::update(app, Message::Cloud(cloud::Event::Open(way)))]);
+            }
+            // Only for new users, not for those who came back to this page.
+            if !is_open {
+                tour::update(app, tour::Event::Start);
             }
             return opened;
         }

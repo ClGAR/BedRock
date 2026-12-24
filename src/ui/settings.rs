@@ -496,6 +496,7 @@ fn advanced_rows<'a>(app: &'a App, p: theme::PaletteTokens, query: &str) -> Vec<
         ("Version history", "Keeps older versions of your notes on this computer.", part(CoreFeature::Snapshots, app.feat_snapshots)),
         ("Versions kept", "Older versions stored per note.", versions_kept(app, p)),
         option_row(app, Flag::AiCompact, "Short view for AI", "AI tools get long notes as a short view. This adds a preview and a switch to the note menu. Notes are never changed.", p),
+        ("Tour", "Six short steps through BedRock.", small_button("Take the tour", Message::Tour(super::tour::Event::Start))),
         ("Crash file", "Says why BedRock closed by itself. Nothing from your notes is in it and it is never sent.", crash_file(p)),
         (
             "Connect another AI by hand",

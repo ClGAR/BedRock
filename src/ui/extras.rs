@@ -151,6 +151,7 @@ pub struct Extra {
     pub organizer: Option<super::organizer::Organizer>,
     /// The page for new users is open.
     pub welcome: Option<super::welcome::Welcome>,
+    pub tour: Option<super::tour::Tour>,
     /// Accounts, sync and publishing.
     pub cloud: Cloud,
     /// The vault is being read.
