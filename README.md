@@ -85,12 +85,33 @@ Need your notes on a phone, or a special plugin? Then Obsidian is the better cho
 ## Install
 
 1. Download `BedRock-Setup.exe` from the [website](https://bedrocknotes.pages.dev) and open it.
-2. Windows may show a blue warning, because BedRock is not signed yet: **More info**, then **Run anyway**.
+2. A blue window may come up. Press **More info**, then **Run anyway** ([why?](#why-the-blue-window)).
 3. Pick a folder for your notes and press **Start**.
+
+<img src="docs/warning-1.webp" width="49%" alt="Step 1: in the blue window &quot;Windows protected your PC&quot;, press More info"> <img src="docs/warning-2.webp" width="49%" alt="Step 2: press Run anyway">
+
+If your browser stops the download first, open its download list and choose **Keep**.
 
 You need Windows 10 or 11 (64-bit). To remove it: Windows Settings → Apps. Your notes stay.
 
 Next: [connect your AI, sync and more](docs/setup.md)
+
+### Why the blue window?
+
+Windows shows it for new apps that few people have installed and that have no paid signature. BedRock is new and free, so it has none yet. It does not mean that Windows found something bad.
+
+You do not have to take our word for it:
+
+- **Read the code.** All of it is here.
+- **Check the file.** This shows its SHA-256. It must be the same as on the [release page](https://github.com/ClGAR/BedRock/releases/latest):
+
+  ```powershell
+  Get-FileHash "$HOME\Downloads\BedRock-Setup.exe"
+  ```
+
+- **Build it yourself.** The steps are at the end of this page.
+
+Only press **Run anyway** if you got the file from this page or from [bedrocknotes.pages.dev](https://bedrocknotes.pages.dev).
 
 ## Privacy
 
