@@ -27,10 +27,16 @@ AI tools forget you after every chat. BedRock gives them a memory: your own note
 
 ## See it
 
-| | |
-|:---:|:---:|
-| ![A note with tasks, a tip and a table](docs/note.webp)<br>**Write.** Type `/` for lists, tables and pictures. | ![A board with the columns To do, Doing and Done](docs/board.webp)<br>**Plan.** Any note with tasks can be a board. |
-| ![The Skills Hub with goals such as design a website](docs/skills.webp)<br>**Teach your AI.** Pick a goal and get the skills for it. | ![The settings page Connect your AI with a Connect button for each tool](docs/connect.webp)<br>**Connect it.** One button for each AI tool. |
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/note.webp" alt="A note with tasks and a tip"><br><b>Write.</b> Type <code>/</code> for lists, tables and pictures.</td>
+<td width="50%" valign="top"><img src="docs/board.webp" alt="A board with the columns To do, Doing and Done"><br><b>Plan.</b> Any note with tasks can be a board.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/skills.webp" alt="The Skills Hub with goals such as Design a website or an app"><br><b>Teach your AI.</b> Pick a goal and get the skills for it.</td>
+<td width="50%" valign="top"><img src="docs/connect.webp" alt="The page Connect your AI with a Connect button for each tool"><br><b>Connect it.</b> One button for each AI tool.</td>
+</tr>
+</table>
 
 ## Coming from Obsidian?
 
