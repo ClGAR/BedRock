@@ -831,6 +831,17 @@ fn link<'a>(label: &'a str, url: &str) -> Element<'a, Message> {
 }
 
 /// What runs, what went wrong, and questions. The same on all three pages.
+/// Sync waits for this answer when many files would be deleted.
+fn deletion_question<'a>(question: &str, p: PaletteTokens) -> Element<'a, Message> {
+    column![
+        text(format!("Is this right? {question}.")).size(12).color(p.warning),
+        text("Copies are kept for 30 days, notes also in their version history.").size(11).color(p.text_quiet),
+        row![danger("Yes, delete them", Event::Sync(true)), action("No", Some(Event::CloseMessage))].spacing(6),
+    ]
+    .spacing(8)
+    .into()
+}
+
 fn messages<'a>(app: &'a App, p: PaletteTokens) -> Vec<Element<'a, Message>> {
     let cloud = &app.extra.cloud;
     let mut out: Vec<Element<'a, Message>> = Vec::new();
@@ -865,15 +876,7 @@ fn messages<'a>(app: &'a App, p: PaletteTokens) -> Vec<Element<'a, Message>> {
         card(row![text(label).size(12).color(p.text_primary).width(Length::Fill), danger("Stop", Event::Cancel)].align_y(Alignment::Center).into());
     }
     if let Some(question) = &cloud.confirm {
-        card(
-            column![
-                text(format!("Is this right? {question}.")).size(12).color(p.warning),
-                text("Copies are kept for 30 days, notes also in their version history.").size(11).color(p.text_quiet),
-                row![danger("Yes, delete them", Event::Sync(true)), action("No", Some(Event::CloseMessage))].spacing(6),
-            ]
-            .spacing(8)
-            .into(),
-        );
+        card(deletion_question(question, p));
     }
     for (message, color) in [(&cloud.problem, p.danger), (&cloud.note, p.success)] {
         if let Some(message) = message {
@@ -1428,7 +1431,8 @@ pub fn view_log(app: &App, p: PaletteTokens) -> Option<Element<'_, Message>> {
     let mut card = column![
         row![
             text("Sync").size(12).color(p.text_primary).width(Length::Fill),
-            action("Sync now", Some(Event::Sync(false)).filter(|_| cloud.job.is_none())),
+            // While a question waits, trying again would only ask it again.
+            cloud.confirm.is_none().then(|| action("Sync now", Some(Event::Sync(false)).filter(|_| cloud.job.is_none()))),
             button(text("Settings").size(12)).padding([5, 10]).style(theme::ghost_button).on_press(Message::OpenSettingsAt(SettingsTab::Sync)),
         ]
         .spacing(4)
@@ -1436,7 +1440,7 @@ pub fn view_log(app: &App, p: PaletteTokens) -> Option<Element<'_, Message>> {
     ]
     .spacing(8);
     if let Some(question) = &cloud.confirm {
-        card = card.push(text(format!("{question}. Open the settings to decide.")).size(11).color(p.warning));
+        card = card.push(deletion_question(question, p));
     }
     card = card.push(scrollable(lines).direction(theme::scrollbar()).style(theme::subtle_scrollable).height(220));
     let card = mouse_area(container(card).width(430).padding(12).style(theme::floating_popover_container)).on_press(Message::Noop);

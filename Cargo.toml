@@ -4,7 +4,7 @@ default-members = ["."]
 
 # The version of all programs. A release on GitHub has the same number.
 [workspace.package]
-version = "0.1.5"
+version = "0.1.6"
 license = "MIT"
 
 [package]

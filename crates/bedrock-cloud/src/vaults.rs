@@ -216,7 +216,10 @@ impl Vault {
             }
             Err(problem) => {
                 let is_offline = problem.starts_with("offline");
-                self.log(if is_offline { "general" } else { "error" }, problem);
+                match problem.strip_prefix("NEEDS_CONFIRMATION ") {
+                    Some(question) => self.log("conflict", &format!("Waiting for your answer: {question}")),
+                    None => self.log(if is_offline { "general" } else { "error" }, problem),
+                }
                 json!({ "ok": false, "time": started, "offline": is_offline, "problem": problem })
             }
         };

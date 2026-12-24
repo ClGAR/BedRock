@@ -174,6 +174,40 @@ fn decide(before: Option<&Known>, here: Option<&String>, there: Option<&String>)
     }
 }
 
+fn planned<'a>(plan: &'a [(String, Action)], action: &'a Action) -> impl Iterator<Item = &'a String> {
+    plan.iter().filter(move |(_, planned)| planned == action).map(|(path, _)| path)
+}
+
+/// How many files are gone and did not come back at another place, with the same content or,
+/// as links can change on the way, with the same name. A file that comes back counts once.
+fn still_gone(mut gone: Vec<(&String, Option<String>)>, mut new: Vec<(&String, Option<String>)>) -> usize {
+    let name_of = |path: &str| path.rsplit('/').next().map(str::to_lowercase);
+    for is_by_name in [false, true] {
+        let key = |(path, content): &(&String, Option<String>)| if is_by_name { name_of(path) } else { content.clone() };
+        let mut arrived: HashMap<Option<String>, usize> = HashMap::new();
+        for file in &new {
+            *arrived.entry(key(file)).or_default() += 1;
+        }
+        let mut used: HashMap<Option<String>, usize> = HashMap::new();
+        gone.retain(|file| match arrived.get_mut(&key(file)) {
+            Some(left) if *left > 0 => {
+                *left -= 1;
+                *used.entry(key(file)).or_default() += 1;
+                false
+            }
+            _ => true,
+        });
+        new.retain(|file| match used.get_mut(&key(file)) {
+            Some(left) if *left > 0 => {
+                *left -= 1;
+                false
+            }
+            _ => true,
+        });
+    }
+    gone.len()
+}
+
 /// `a/Note.md` becomes `a/Note.conflict-20261231-235959.md`.
 fn conflict_name(path: &str, time: i64, is_taken: impl Fn(&str) -> bool) -> String {
     let stamp = time::compact(time).replace('T', "-");
@@ -411,7 +445,7 @@ impl Sync<'_> {
             plan.retain(|(other, _)| *other != path);
             report.skipped.push(format!("{path}: another file has the same name with other capital letters"));
         }
-        self.check_deletions(&plan, state.files.len())?;
+        self.check_deletions(&plan, state, &here, &there)?;
         if self.is_dry_run {
             for (path, action) in plan {
                 match action {
@@ -476,12 +510,32 @@ impl Sync<'_> {
     }
 
     /// Many deletions at once are more often an accident than a wish.
-    fn check_deletions(&self, plan: &[(String, Action)], known: usize) -> Result<()> {
+    /// A note that only moved to another folder is not one of them.
+    fn check_deletions(
+        &self,
+        plan: &[(String, Action)],
+        state: &State,
+        here: &BTreeMap<String, String>,
+        there: &BTreeMap<String, String>,
+    ) -> Result<()> {
         if self.allow_deletes || self.is_dry_run {
             return Ok(());
         }
-        for (action, place) in [(Action::DeleteThere, "in the cloud"), (Action::DeleteHere, "on this computer")] {
-            let count = plan.iter().filter(|(_, planned)| *planned == action).count();
+        let known = state.files.len();
+        let content_here = |known: &Known| known.hash.clone();
+        let content_there = |known: &Known| known.id.clone();
+        let sides: [(Action, Action, &BTreeMap<String, String>, &dyn Fn(&Known) -> String, &str); 2] = [
+            (Action::DeleteThere, Action::Upload, here, &content_here, "in the cloud"),
+            (Action::DeleteHere, Action::Download, there, &content_there, "on this computer"),
+        ];
+        for (deletion, arrival, files, content_of, place) in sides {
+            let gone: Vec<(&String, Option<String>)> =
+                planned(plan, &deletion).map(|path| (path, state.files.get(path).map(content_of))).collect();
+            let new: Vec<(&String, Option<String>)> = planned(plan, &arrival)
+                .filter(|path| !state.files.contains_key(*path))
+                .map(|path| (path, files.get(path).cloned()))
+                .collect();
+            let count = still_gone(gone, new);
             if count > 20 && count * 4 > known {
                 return Err(format!("NEEDS_CONFIRMATION {count} of {known} files would be deleted {place}"));
             }
@@ -844,6 +898,43 @@ mod tests {
         a.sync();
         assert_eq!(b.sync().changes(), 0);
         assert!(b.path("big.png").exists());
+    }
+
+    #[test]
+    fn sorting_notes_into_folders_is_not_deleting_them() {
+        for is_sealed in [false, true] {
+            let (_cloud, mut a, mut b) = pair(is_sealed);
+            for i in 0..60 {
+                a.write(&format!("old/{i}.md"), &format!("text {i}"));
+            }
+            a.sync();
+            b.sync();
+            for i in 0..60 {
+                fs::remove_file(a.path(&format!("old/{i}.md"))).expect("move");
+                // Some get a new name, and in some a link is changed on the way.
+                let (name, text) = match i % 3 {
+                    0 => (format!("new/{i}.md"), format!("text {i}")),
+                    1 => (format!("new/named {i}.md"), format!("text {i}")),
+                    _ => (format!("new/{i}.md"), format!("text {i} with a new link")),
+                };
+                a.write(&name, &text);
+            }
+            assert_eq!(a.sync_with(false).expect("moving needs no question").deleted_there.len(), 60);
+            assert_eq!(b.sync_with(false).expect("nor on the other device").deleted_here.len(), 60);
+            assert_eq!(a.files(), b.files());
+        }
+
+        // One note that arrives does not excuse many that are gone.
+        let (_cloud, mut a, _b) = pair(false);
+        for i in 0..60 {
+            a.write(&format!("{i}/Note.md"), "the same");
+        }
+        a.sync();
+        for i in 0..60 {
+            fs::remove_file(a.path(&format!("{i}/Note.md"))).expect("delete");
+        }
+        a.write("new/Note.md", "the same");
+        assert!(a.sync_with(false).is_err_and(|err| err.starts_with("NEEDS_CONFIRMATION 59 of 60")));
     }
 
     #[test]

@@ -243,7 +243,7 @@ checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 
 [[package]]
 name = "bedrock"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "bedrock-light",
  "iced",
@@ -258,7 +258,7 @@ dependencies = [
 
 [[package]]
 name = "bedrock-cloud"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "aes-gcm",
  "argon2",
@@ -276,11 +276,11 @@ dependencies = [
 
 [[package]]
 name = "bedrock-light"
-version = "0.1.5"
+version = "0.1.6"
 
 [[package]]
 name = "bedrock-mcp"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "bedrock",
  "rmcp",
@@ -293,7 +293,7 @@ dependencies = [
 
 [[package]]
 name = "bedrock-setup"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "bedrock",
  "tempfile",
